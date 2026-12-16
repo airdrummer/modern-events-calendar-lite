@@ -7,12 +7,79 @@ use MEC\SingleBuilder\Widgets\WidgetBase;
 
 class EventGallery extends WidgetBase {
 
-	public function display_gallery( $event_id ) {
+	/**
+	 * Resolve gallery image URL for the selected resolution.
+	 *
+	 * @param int   $attachment_id
+	 * @param array $atts
+	 * @return string
+	 */
+	protected function get_gallery_image_src( $attachment_id, $atts = array() ) {
+
+		$attachment_id = (int) $attachment_id;
+		$size          = ! empty( $atts['image_size'] ) ? sanitize_key( (string) $atts['image_size'] ) : 'full';
+
+		if ( '' === $size ) {
+			$size = 'full';
+		}
+
+		if ( 'custom' === $size ) {
+
+			$width  = (int) ( $atts['image_width'] ?? 0 );
+			$height = (int) ( $atts['image_height'] ?? 0 );
+
+			if ( $width > 0 || $height > 0 ) {
+
+				// Prefer Elementor resizer when available so Custom crops match the Image widget.
+				if ( class_exists( '\Elementor\Group_Control_Image_Size' ) ) {
+
+					$elementor_src = \Elementor\Group_Control_Image_Size::get_attachment_image_src(
+						$attachment_id,
+						'image',
+						[
+							'image_size'             => 'custom',
+							'image_custom_dimension' => [
+								'width'  => $width > 0 ? $width : null,
+								'height' => $height > 0 ? $height : null,
+							],
+						]
+					);
+
+					if ( ! empty( $elementor_src ) ) {
+						return $elementor_src;
+					}
+				}
+
+				$size = array( $width, $height );
+			} else {
+				$size = 'full';
+			}
+		}
+
+		$image = wp_get_attachment_image_src( $attachment_id, $size );
+
+		if ( ! empty( $image[0] ) ) {
+			return $image[0];
+		}
+
+		return (string) wp_get_attachment_url( $attachment_id );
+	}
+
+	public function display_gallery( $event_id, $atts = array() ) {
 
 		if( !( isset($this->settings['event_gallery_status']) and $this->settings['event_gallery_status'] ) ) {
 
 			return '';
 		}
+
+		$atts = shortcode_atts(
+			[
+				'image_size'   => 'full',
+				'image_width'  => 0,
+				'image_height' => 0,
+			],
+			$atts
+		);
 
 		$gallery = get_post_meta( $event_id, 'mec_event_gallery', true );
         if( !is_array( $gallery ) ) {
@@ -42,14 +109,16 @@ class EventGallery extends WidgetBase {
 
                 list($src) = $thumbnail;
                 $attachment_title = get_the_title($gallery_image_id);
+				$full_src = $this->get_gallery_image_src( $gallery_image_id, $atts );
 
-                $gallery_list .= '<li><img data-full-src="'.esc_url( wp_get_attachment_url( $gallery_image_id ) ).'" src="'.esc_url( $src ).'" alt="'.esc_attr( $attachment_title ).'" /></li>';
+                $gallery_list .= '<li><img data-full-src="'.esc_url( $full_src ).'" src="'.esc_url( $src ).'" alt="'.esc_attr( $attachment_title ).'" /></li>';
             }
             $gallery_list .= '</ul>';
 
             $first_attachment_title = get_the_title( $first_image_id );
+			$first_image_src = $this->get_gallery_image_src( $first_image_id, $atts );
 
-			return '<div class="mec-event-gallery-wrapper"><div class="mec-event-gallery-image-list-wrapper">'.$gallery_list.'</div><div class="mec-event-gallery-image"><img src="'.esc_url( wp_get_attachment_url( $first_image_id ) ).'" alt="'.esc_attr( $first_attachment_title ).'" /></div></div>';
+			return '<div class="mec-event-gallery-wrapper"><div class="mec-event-gallery-image-list-wrapper">'.$gallery_list.'</div><div class="mec-event-gallery-image"><img src="'.esc_url( $first_image_src ).'" alt="'.esc_attr( $first_attachment_title ).'" /></div></div>';
         }
 
 		return '';
@@ -79,7 +148,7 @@ class EventGallery extends WidgetBase {
 		$event_gallery_module = isset($this->settings['event_gallery_status']) and $this->settings['event_gallery_status'] ? true : false;
 		if( $event_gallery_module ) {
 
-			$html = $this->display_gallery( $event_id );
+			$html = $this->display_gallery( $event_id, $atts );
 		}
 
 		if ( ( true === $this->is_editor_mode || ( $atts['edit_mode'] ?? false ) ) && empty( $html ) ) {

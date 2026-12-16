@@ -2,668 +2,398 @@
 /** no direct access **/
 defined('MECEXEC') or die();
 
-/** @var MEC_feature_events $this */
+/**
+ * Add Event wizard.
+ *
+ * Rendered on the Setup Wizard page and, when "Add events in a popup" is on
+ * (settings: event_as_popup), on the events list where it takes over the
+ * "Add New" button. Saves through the existing wp_ajax_mec_popup_event
+ * endpoint (MEC_feature_popup::event_save) with the same field names.
+ *
+ * @var MEC_feature_popup|MEC_feature_mec $this
+ */
 
-// MEC Settings
+include_once __DIR__ . '/wizard-kit.php';
+
 $settings = $this->main->get_settings();
-
-// Post Object
-$post = new stdClass();
-$post->ID = 0;
-
-// Features
-$feature_colors = new MEC_feature_colors();
-
-$allday = 0;
-$start_date = date('Y-m-d', strtotime('Tomorrow'));
-$start_time_hour = 8;
-$start_time_minutes = 0;
-$start_time_ampm = 'AM';
-$end_date = $start_date;
-$end_time_hour = 6;
-$end_time_minutes = 0;
-$end_time_ampm = 'PM';
-
-$locations = get_terms('mec_location', array('orderby'=>'name', 'hide_empty'=>'0'));
-$location_id = 1;
-$dont_show_map = 1;
-
-$organizers = get_terms('mec_organizer', array('orderby'=>'name', 'hide_empty'=>'0'));
-$organizer_id = 1;
 $wizard_page = isset($_REQUEST['page']) ? sanitize_text_field($_REQUEST['page']) : '';
-$main_page = isset($_REQUEST['post_type']) ? sanitize_text_field($_REQUEST['post_type']) : '';
+$on_wizard_page = ($wizard_page === 'MEC-wizard');
 
-// This date format used for input type of datepicker.
-$datepicker_format = (isset($settings['datepicker_format']) and trim($settings['datepicker_format'])) ? $settings['datepicker_format'] : 'Y-m-d';
+// On the events list the wizard only replaces "Add New" when the setting allows it.
+if (!$on_wizard_page && isset($settings['event_as_popup']) && $settings['event_as_popup'] != '1') return;
 
-if(!isset($post_type)) $post_type = NULL;
+mec_wz_enqueue($this->main);
+wp_enqueue_media();
 
-$step = 1;
+$is_pro = $this->getPRO();
+$organizers_enabled = (!isset($settings['organizers_status']) || $settings['organizers_status']);
+$time_format = (isset($settings['time_format']) && $settings['time_format'] == 24) ? 24 : 12;
+
+$locations = get_terms(['taxonomy' => 'mec_location', 'hide_empty' => false, 'orderby' => 'name']);
+$locations = is_array($locations) ? $locations : [];
+$organizers = $organizers_enabled ? get_terms(['taxonomy' => 'mec_organizer', 'hide_empty' => false, 'orderby' => 'name']) : [];
+$organizers = is_array($organizers) ? $organizers : [];
+$categories = get_terms(['taxonomy' => 'mec_category', 'hide_empty' => false, 'orderby' => 'name']);
+$categories = is_array($categories) ? $categories : [];
+$colors = (array) $this->main->get_available_colors();
+
+$tomorrow = date('Y-m-d', strtotime('tomorrow', current_time('timestamp')));
+$post_type = $this->main->get_main_post_type();
+
+$config = [
+    'action' => 'mec_popup_event',
+    'nonce' => wp_create_nonce('mec_event_popup'),
+    'ajaxurl' => admin_url('admin-ajax.php'),
+    'timeFormat' => $time_format,
+    'editUrl' => admin_url('post.php?action=edit&post='),
+    'reloadOnClose' => !$on_wizard_page,
+    'triggers' => $on_wizard_page ? ['.mec-wizard-open-popup.add-event'] : ['.wrap .page-title-action'],
+    'checkIcon' => mec_wz_icon('check'),
+    'i18n' => [
+        'stepOf' => __('Step %1$s of %2$s', 'modern-events-calendar-lite'),
+        'next' => __('Continue', 'modern-events-calendar-lite'),
+        'create' => __('Create event', 'modern-events-calendar-lite'),
+        'done' => __('Done', 'modern-events-calendar-lite'),
+        'failed' => __('The event could not be created. Please try again.', 'modern-events-calendar-lite'),
+        'network' => __('The request failed. Check your connection and try again.', 'modern-events-calendar-lite'),
+        'nameRequired' => __('Give your event a name.', 'modern-events-calendar-lite'),
+        'dateRequired' => __('Choose a start date.', 'modern-events-calendar-lite'),
+        'endBeforeStart' => __('The event ends before it starts.', 'modern-events-calendar-lite'),
+        'locationRequired' => __('Enter a name or an address for the new location.', 'modern-events-calendar-lite'),
+        'pickLocation' => __('Choose a location.', 'modern-events-calendar-lite'),
+        'organizerRequired' => __('Enter a name for the new organizer.', 'modern-events-calendar-lite'),
+        'pickOrganizer' => __('Choose an organizer.', 'modern-events-calendar-lite'),
+        'notSet' => __('Not set', 'modern-events-calendar-lite'),
+        'allDay' => __('All day', 'modern-events-calendar-lite'),
+        'newItem' => __('new', 'modern-events-calendar-lite'),
+        'imageSet' => __('Selected', 'modern-events-calendar-lite'),
+        'imageTitle' => __('Featured image', 'modern-events-calendar-lite'),
+        'imageButton' => __('Use this image', 'modern-events-calendar-lite'),
+    ],
+];
+
+$steps = [
+    'details' => [__('Details', 'modern-events-calendar-lite'), __('Name, description, colour', 'modern-events-calendar-lite')],
+    'when' => [__('Date & time', 'modern-events-calendar-lite'), __('When it happens', 'modern-events-calendar-lite')],
+    'where' => [__('Location', 'modern-events-calendar-lite'), __('Where it happens', 'modern-events-calendar-lite')],
+];
+if ($organizers_enabled) $steps['who'] = [__('Organizer', 'modern-events-calendar-lite'), __('Who runs it', 'modern-events-calendar-lite')];
+$steps['extras'] = [__('Categories & image', 'modern-events-calendar-lite'), __('Help people find it', 'modern-events-calendar-lite')];
+$steps['review'] = [__('Review', 'modern-events-calendar-lite'), __('Check and create', 'modern-events-calendar-lite')];
+
+$location_mode = count($locations) ? 'saved' : 'none';
+$organizer_mode = count($organizers) ? 'saved' : 'none';
 ?>
-<div id="mec_popup_event" class="lity-hide">
-    <div class="mec-steps-container">
-        <img src="<?php echo plugin_dir_url(__FILE__ ) . '../../../assets/img/mec-logo-icon.svg'; ?>"  style="width: 50px"/>
-        <ul>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <?php if(!isset($settings['organizers_status']) || $settings['organizers_status']): ?>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <?php endif; ?>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step++; ?></span></li>
-            <li class="mec-step mec-step-<?php echo esc_attr($step); ?>"><span><?php echo $step; $step = 1; ?></span></li>
-        </ul>
-    </div>
-    <div class="mec-steps-panel">
-        <div id="mec_popup_event_form">
-            <div class="mec-steps-content-container">
-                <div class="mec-steps-header">
-                    <div class="mec-steps-header-userinfo">
-                        <?php $user = wp_get_current_user(); ?>
-                        <?php if(get_option('show_avatars')): ?>
-                        <span class="mec-steps-header-img"><img src="<?php echo esc_url(get_avatar_url($user->ID)); ?>" /></span>
-                        <?php endif; ?>
-                        <span class="mec-steps-header-name"><?php echo esc_html($user->display_name); ?></span>
-                        <span class="mec-steps-header-add-text"><?php esc_html_e('Adding an Event...', 'modern-events-calendar-lite') ?></span>
-                    </div>
-                    <div class="mec-steps-header-settings">
-                        <a href="<?php echo admin_url('admin.php?page=MEC-settings'); ?>"><i class="mec-sl-settings"></i><?php esc_html_e('Settings', 'modern-events-calendar-lite'); ?></a>
-                    </div>
-                </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <?php wp_nonce_field('mec_event_popup', '_mecnonce'); ?>
-                    <input type="text" name="mec[title]" placeholder="<?php esc_attr_e('Event Name', 'modern-events-calendar-lite'); ?>" id="mec_event_name">
-                    <p class="popup-sh-name-required"><?php esc_html_e('Event name is required', 'modern-events-calendar-lite'); ?></p>
+<div class="mec-wz" id="mec_wizard_event" data-wizard="event" aria-hidden="true">
+    <script type="application/json" class="mec-wz-config"><?php echo wp_json_encode($config); ?></script>
+    <div class="mec-wz__backdrop" data-wz-close></div>
 
-                    <?php $feature_colors->meta_box_colors($post); ?>
+    <div class="mec-wz__dialog" role="dialog" aria-modal="true" aria-labelledby="mec_wz_event_title" tabindex="-1">
+        <aside class="mec-wz__side">
+            <div class="mec-wz__brand">
+                <span class="mec-wz__mark"><?php echo mec_wz_icon('calendar-plus'); ?></span>
+                <div>
+                    <strong id="mec_wz_event_title"><?php esc_html_e('New event', 'modern-events-calendar-lite'); ?></strong>
+                    <small><?php esc_html_e('Modern Events Calendar', 'modern-events-calendar-lite'); ?></small>
                 </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <div id="mec_meta_box_date_form">
-                        <div class="mec-form-row">
-                            <div class="mec-col-4">
-                                <input type="text" name="mec[date][start][date]" id="mec_start_date_popup" class="mec-date-picker"
-                                       value="<?php echo esc_attr( $this->main->standardize_format( $start_date, $datepicker_format ) ); ?>"
-                                       placeholder="<?php esc_html_e('Start Date', 'modern-events-calendar-lite'); ?>" autocomplete="off"/>
-                            </div>
-                            <div class="mec-col-6 mec-time-picker <?php echo $allday == 1 ? 'mec-util-hidden' : ''; ?>">
-                            <?php $this->main->timepicker(array(
-                                'method' => $settings['time_format'] ?? 12,
-                                'time_hour' => $start_time_hour,
-                                'time_minutes' => $start_time_minutes,
-                                'time_ampm' => $start_time_ampm,
-                                'name' => 'mec[date][start]',
-                                'id_key' => 'start_',
-                                'typeable' => true,
-                            )); ?>
-                        </div>
-                        </div>
-                        <div class="mec-form-row">
-                            <div class="mec-col-4">
-                                <input type="text" name="mec[date][end][date]" id="mec_end_date_popup" class="mec-date-picker"
-                                       value="<?php echo esc_attr( $this->main->standardize_format( $end_date, $datepicker_format ) ); ?>" placeholder="<?php esc_html_e('End Date', 'modern-events-calendar-lite'); ?>"
-                                       autocomplete="off"/>
-                            </div>
-                            <div class="mec-col-6 mec-time-picker <?php echo ($allday == 1) ? 'mec-util-hidden' : ''; ?>">
-                                <?php $this->main->timepicker(array(
-                                    'method' => $settings['time_format'] ?? 12,
-                                    'time_hour' => $end_time_hour,
-                                    'time_minutes' => $end_time_minutes,
-                                    'time_ampm' => $end_time_ampm,
-                                    'name' => 'mec[date][end]',
-                                    'id_key' => 'end_',
-                                    'typeable' => true,
-                                )); ?>
-                            </div>
-                        </div>
-                        <div class="mec-form-row mec-all-day-event">
-                            <label for="mec_allday">
-                                <input type="checkbox" name="mec[date][allday]" id="mec_allday" value="1"
-                                       onchange="jQuery('.mec-time-picker').toggle();"/>
-                                       <?php esc_html_e('All-day Event', 'modern-events-calendar-lite'); ?>
+            </div>
+
+            <ol class="mec-wz__steps">
+                <?php $n = 1; foreach ($steps as $key => $step): ?>
+                <li data-wz-nav="<?php echo esc_attr($key); ?>">
+                    <button type="button" class="mec-wz__nav">
+                        <span class="mec-wz__num"><span><?php echo (int) $n++; ?></span><?php echo mec_wz_icon('check'); ?></span>
+                        <span><b><?php echo esc_html($step[0]); ?></b><small><?php echo esc_html($step[1]); ?></small></span>
+                    </button>
+                </li>
+                <?php endforeach; ?>
+            </ol>
+
+            <div class="mec-wz__side-foot">
+                <a href="<?php echo esc_url(admin_url('post-new.php?post_type=' . $post_type)); ?>"><?php echo mec_wz_icon('external'); ?><?php esc_html_e('Open the full editor', 'modern-events-calendar-lite'); ?></a>
+                <p class="mec-wz__hint"><?php printf(esc_html__('Press %s to continue', 'modern-events-calendar-lite'), '<span class="mec-wz__kbd">Enter</span>'); ?></p>
+            </div>
+        </aside>
+
+        <div class="mec-wz__main">
+            <header class="mec-wz__head">
+                <span class="mec-wz__eyebrow" data-wz-counter></span>
+                <button type="button" class="mec-wz__close" data-wz-close aria-label="<?php esc_attr_e('Close', 'modern-events-calendar-lite'); ?>"><?php echo mec_wz_icon('x'); ?></button>
+            </header>
+
+            <div class="mec-wz__body">
+                <?php /* ---------- 1. Details ---------- */ ?>
+                <section class="mec-wz__step" data-wz-step="details">
+                    <h2 class="mec-wz__title"><?php esc_html_e('What is the event called?', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('A clear name and a short description help people decide to come. You can add everything else later.', 'modern-events-calendar-lite'); ?></p>
+
+                    <div class="mec-wz-field" data-wz-field="name">
+                        <label class="mec-wz-label" for="mec_wz_event_name"><?php esc_html_e('Event name', 'modern-events-calendar-lite'); ?><span class="mec-wz-req" aria-hidden="true">*</span></label>
+                        <input type="text" class="mec-wz-input mec-wz-input--lg" id="mec_wz_event_name" name="mec[title]" placeholder="<?php esc_attr_e('e.g. Spring Design Meetup', 'modern-events-calendar-lite'); ?>" autocomplete="off" required>
+                        <p class="mec-wz-error" role="alert"></p>
+                    </div>
+
+                    <div class="mec-wz-field">
+                        <label class="mec-wz-label" for="mec_wz_event_content"><?php esc_html_e('Description', 'modern-events-calendar-lite'); ?><span class="mec-wz-opt"><?php esc_html_e('optional', 'modern-events-calendar-lite'); ?></span></label>
+                        <textarea class="mec-wz-textarea" id="mec_wz_event_content" name="mec[content]" rows="5" placeholder="<?php esc_attr_e('What will happen, who is it for, what to bring…', 'modern-events-calendar-lite'); ?>"></textarea>
+                    </div>
+
+                    <div class="mec-wz-field">
+                        <span class="mec-wz-label"><?php esc_html_e('Colour', 'modern-events-calendar-lite'); ?><span class="mec-wz-opt"><?php esc_html_e('shown on calendars', 'modern-events-calendar-lite'); ?></span></span>
+                        <div class="mec-wz-swatches" role="radiogroup" aria-label="<?php esc_attr_e('Colour', 'modern-events-calendar-lite'); ?>">
+                            <label class="mec-wz-swatch mec-wz-swatch--none" title="<?php esc_attr_e('No colour', 'modern-events-calendar-lite'); ?>">
+                                <input type="radio" name="mec[color]" value="" checked><span></span>
+                            </label>
+                            <?php foreach ($colors as $color): $color = ltrim((string) $color, '#'); if (!$color) continue; ?>
+                            <label class="mec-wz-swatch" title="#<?php echo esc_attr($color); ?>">
+                                <input type="radio" name="mec[color]" value="<?php echo esc_attr($color); ?>"><span style="background:#<?php echo esc_attr($color); ?>"></span>
+                            </label>
+                            <?php endforeach; ?>
+                            <label class="mec-wz-swatch mec-wz-swatch--custom" title="<?php esc_attr_e('Custom colour', 'modern-events-calendar-lite'); ?>">
+                                <input type="radio" name="mec[color]" value="" id="mec_wz_color_custom_radio"><span data-wz-custom-dot></span>
+                                <input type="color" id="mec_wz_color_custom" value="#00BEEB" aria-label="<?php esc_attr_e('Custom colour', 'modern-events-calendar-lite'); ?>">
                             </label>
                         </div>
                     </div>
-                </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <div id="mec-location">
-                        <div class="mec-form-row">
-                            <select name="mec[location_id]" id="mec_popup_location_id" class="mec_popup_location_id wn-mec-select-popup" title="<?php echo esc_attr__($this->main->m('taxonomy_location', esc_html__('Location', 'modern-events-calendar-lite')), 'modern-events-calendar-lite'); ?>">
-                                <option value="1"><?php esc_html_e('Hide location', 'modern-events-calendar-lite'); ?></option>
-                                <?php foreach($locations as $location): ?>
-                                    <option <?php if($location_id == $location->term_id) echo 'selected="selected"'; ?> value="<?php echo esc_attr($location->term_id); ?>"><?php echo esc_html($location->name); ?></option>
+                </section>
+
+                <?php /* ---------- 2. Date & time ---------- */ ?>
+                <section class="mec-wz__step" data-wz-step="when">
+                    <h2 class="mec-wz__title"><?php esc_html_e('When does it happen?', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('Set when the event starts and ends. Repeats, timezones and more are in the full editor.', 'modern-events-calendar-lite'); ?></p>
+
+                    <div class="mec-wz-grid mec-wz-grid--date">
+                        <div class="mec-wz-field" data-wz-field="start">
+                            <label class="mec-wz-label" for="mec_wz_start_date"><?php esc_html_e('Starts', 'modern-events-calendar-lite'); ?></label>
+                            <input type="date" class="mec-wz-input" id="mec_wz_start_date" name="mec[date][start][date]" value="<?php echo esc_attr($tomorrow); ?>" required>
+                            <p class="mec-wz-error" role="alert"></p>
+                        </div>
+                        <div class="mec-wz-field" data-wz-time>
+                            <label class="mec-wz-label" for="mec_wz_start_time"><?php esc_html_e('Start time', 'modern-events-calendar-lite'); ?></label>
+                            <input type="time" class="mec-wz-input" id="mec_wz_start_time" value="08:00" step="300">
+                        </div>
+                    </div>
+
+                    <div class="mec-wz-grid mec-wz-grid--date">
+                        <div class="mec-wz-field" data-wz-field="end">
+                            <label class="mec-wz-label" for="mec_wz_end_date"><?php esc_html_e('Ends', 'modern-events-calendar-lite'); ?></label>
+                            <input type="date" class="mec-wz-input" id="mec_wz_end_date" name="mec[date][end][date]" value="<?php echo esc_attr($tomorrow); ?>">
+                            <p class="mec-wz-error" role="alert"></p>
+                        </div>
+                        <div class="mec-wz-field" data-wz-time>
+                            <label class="mec-wz-label" for="mec_wz_end_time"><?php esc_html_e('End time', 'modern-events-calendar-lite'); ?></label>
+                            <input type="time" class="mec-wz-input" id="mec_wz_end_time" value="18:00" step="300">
+                        </div>
+                    </div>
+
+                    <div class="mec-wz-field" style="margin-top:20px">
+                        <label class="mec-wz-checkrow">
+                            <input type="checkbox" class="mec-wz-check" id="mec_wz_allday" name="mec[date][allday]" value="1">
+                            <span><b><?php esc_html_e('All-day event', 'modern-events-calendar-lite'); ?></b><small><?php esc_html_e('No start or end time is shown.', 'modern-events-calendar-lite'); ?></small></span>
+                        </label>
+                    </div>
+
+                    <?php foreach (['start', 'end'] as $which): ?>
+                    <input type="hidden" id="mec_wz_<?php echo esc_attr($which); ?>_hour" name="mec[date][<?php echo esc_attr($which); ?>][hour]" value="">
+                    <input type="hidden" id="mec_wz_<?php echo esc_attr($which); ?>_minutes" name="mec[date][<?php echo esc_attr($which); ?>][minutes]" value="">
+                    <input type="hidden" id="mec_wz_<?php echo esc_attr($which); ?>_ampm" name="mec[date][<?php echo esc_attr($which); ?>][ampm]" value="">
+                    <?php endforeach; ?>
+                </section>
+
+                <?php /* ---------- 3. Location ---------- */ ?>
+                <section class="mec-wz__step" data-wz-step="where">
+                    <h2 class="mec-wz__title"><?php esc_html_e('Where is it?', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('Pick one of your saved locations or add a new one. Online events can skip this.', 'modern-events-calendar-lite'); ?></p>
+
+                    <div class="mec-wz-seg" data-wz-seg="location" role="radiogroup" aria-label="<?php esc_attr_e('Location', 'modern-events-calendar-lite'); ?>">
+                        <label><input type="radio" name="mec_wz_location_mode" value="saved" <?php checked($location_mode, 'saved'); ?> <?php disabled(!count($locations)); ?>><span><?php echo mec_wz_icon('pin'); ?><?php esc_html_e('Saved location', 'modern-events-calendar-lite'); ?></span></label>
+                        <label><input type="radio" name="mec_wz_location_mode" value="new"><span><?php echo mec_wz_icon('plus'); ?><?php esc_html_e('New location', 'modern-events-calendar-lite'); ?></span></label>
+                        <label><input type="radio" name="mec_wz_location_mode" value="none" <?php checked($location_mode, 'none'); ?>><span><?php esc_html_e('No location', 'modern-events-calendar-lite'); ?></span></label>
+                    </div>
+
+                    <div class="mec-wz-pane" data-wz-pane-of="location" data-wz-pane="saved">
+                        <div class="mec-wz-field" data-wz-field="location_saved">
+                            <label class="mec-wz-label" for="mec_wz_location_id"><?php esc_html_e('Location', 'modern-events-calendar-lite'); ?></label>
+                            <select class="mec-wz-select" id="mec_wz_location_id">
+                                <?php foreach ($locations as $location): ?>
+                                <option value="<?php echo esc_attr($location->term_id); ?>"><?php echo esc_html($location->name); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <span class="mec-tooltip">
-                                <div class="box top">
-                                    <h5 class="title"><?php esc_html_e('Location', 'modern-events-calendar-lite'); ?></h5>
-                                    <div class="content"><p><?php esc_attr_e('Choose one of saved locations or insert new one.', 'modern-events-calendar-lite'); ?><a href="https://webnus.net/dox/modern-events-calendar/location/" target="_blank"><?php esc_html_e('Read More', 'modern-events-calendar-lite'); ?></a></p></div>
-                                </div>
-                                <i title="" class="dashicons-before dashicons-editor-help"></i>
-                            </span>
-                            <button type="button" id="mec_popup_add_location"><?php esc_html_e('Add Location'); ?></button>
+                            <p class="mec-wz-error" role="alert"></p>
                         </div>
+                    </div>
 
-                        <?php if($this->getPRO()): ?>
-                        <div class="mec-form-row">
-                            <input type="hidden" name="mec[dont_show_map]" value="0" />
-                            <label for="mec_location_dont_show_map"><input type="checkbox" id="mec_location_dont_show_map" name="mec[dont_show_map]" value="1" <?php echo ($dont_show_map ? 'checked="checked"' : ''); ?> /><?php echo esc_html__("Don't show map in single event page", 'modern-events-calendar-lite'); ?></label>
-                        </div>
-                        <?php endif; ?>
-
-                        <div id="mec_location_new_container">
-                            <div class="mec-form-row">
-                                <input type="text" name="mec[location][name]" id="mec_location_name" value="" placeholder="<?php esc_html_e('Location Name', 'modern-events-calendar-lite'); ?>" />
-                                <div class="description"><?php esc_html_e('eg. City Hall', 'modern-events-calendar-lite'); ?></div>
+                    <div class="mec-wz-pane" data-wz-pane-of="location" data-wz-pane="new">
+                        <div class="mec-wz-panel">
+                            <div class="mec-wz-field" data-wz-field="location_name">
+                                <label class="mec-wz-label" for="mec_wz_location_name"><?php esc_html_e('Location name', 'modern-events-calendar-lite'); ?></label>
+                                <input type="text" class="mec-wz-input" id="mec_wz_location_name" name="mec[location][name]" placeholder="<?php esc_attr_e('e.g. City Hall', 'modern-events-calendar-lite'); ?>" autocomplete="off">
+                                <p class="mec-wz-error" role="alert"></p>
                             </div>
-                            <div class="mec-form-row">
-                                <input type="text" name="mec[location][address]" id="mec_location_address" value="" placeholder="<?php esc_html_e('Event Location', 'modern-events-calendar-lite'); ?>" />
-                                <div class="description"><?php esc_html_e('eg. City hall, Manhattan, New York', 'modern-events-calendar-lite'); ?></div>
-                            </div>
-                            <div class="mec-form-row mec-lat-lng-row">
-                                <input class="mec-has-tip" type="text" name="mec[location][latitude]" id="mec_location_latitude" value="" placeholder="<?php esc_html_e('Latitude', 'modern-events-calendar-lite'); ?>" />
-                                <input class="mec-has-tip" type="text" name="mec[location][longitude]" id="mec_location_longitude" value="" placeholder="<?php esc_html_e('Longitude', 'modern-events-calendar-lite'); ?>" />
-                                <span class="mec-tooltip">
-                                    <div class="box top">
-                                        <h5 class="title"><?php esc_html_e('Latitude/Longitude', 'modern-events-calendar-lite'); ?></h5>
-                                        <div class="content"><p><?php esc_attr_e('If you leave the latitude and longitude empty, Modern Events Calendar tries to convert the location address to geopoint, Latitude and Longitude are the units that represent the coordinates at geographic coordinate system. To make a search, use the name of a place, city, state, or address, or click the location on the map to find lat long coordinates.', 'modern-events-calendar-lite'); ?><a href="https://latlong.net" target="_blank"><?php esc_html_e('Get Latitude and Longitude', 'modern-events-calendar-lite'); ?></a></p></div>
-                                    </div>
-                                    <i title="" class="dashicons-before dashicons-editor-help"></i>
-                                </span>
+                            <div class="mec-wz-field">
+                                <label class="mec-wz-label" for="mec_wz_location_address"><?php esc_html_e('Address', 'modern-events-calendar-lite'); ?></label>
+                                <input type="text" class="mec-wz-input" id="mec_wz_location_address" name="mec[location][address]" placeholder="<?php esc_attr_e('e.g. City Hall, Manhattan, New York', 'modern-events-calendar-lite'); ?>" autocomplete="off">
+                                <p class="mec-wz-help"><?php esc_html_e('MEC finds the map position from the address.', 'modern-events-calendar-lite'); ?></p>
                             </div>
                         </div>
                     </div>
-                </div>
-                <?php if(!isset($settings['organizers_status']) || $settings['organizers_status']): ?>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <div id="mec-organizer">
-                        <div class="mec-form-row">
-                            <select name="mec[organizer_id]" id="mec_popup_organizer_id" class="mec_popup_organizer_id wn-mec-select-popup" title="<?php echo esc_attr__($this->main->m('taxonomy_organizer', esc_html__('Organizer', 'modern-events-calendar-lite')), 'modern-events-calendar-lite'); ?>">
-                                <option value="1"><?php esc_html_e('Hide organizer', 'modern-events-calendar-lite'); ?></option>
-                                <?php foreach($organizers as $organizer): ?>
-                                    <option <?php if($organizer_id == $organizer->term_id) echo 'selected="selected"'; ?> value="<?php echo esc_attr($organizer->term_id); ?>"><?php echo esc_html($organizer->name); ?></option>
+
+                    <div class="mec-wz-pane" data-wz-pane-of="location" data-wz-pane="none">
+                        <div class="mec-wz-empty"><?php echo mec_wz_icon('pin'); ?><span><?php esc_html_e('No location will be shown for this event.', 'modern-events-calendar-lite'); ?></span></div>
+                    </div>
+
+                    <?php if ($is_pro): ?>
+                    <div class="mec-wz-field" style="margin-top:18px">
+                        <input type="hidden" name="mec[dont_show_map]" value="0">
+                        <label class="mec-wz-inline-check"><input type="checkbox" class="mec-wz-check" name="mec[dont_show_map]" value="1"><?php esc_html_e('Hide the map on the event page', 'modern-events-calendar-lite'); ?></label>
+                    </div>
+                    <?php endif; ?>
+
+                    <input type="hidden" id="mec_wz_location_id_field" name="mec[location_id]" value="1">
+                </section>
+
+                <?php /* ---------- 4. Organizer ---------- */ ?>
+                <?php if ($organizers_enabled): ?>
+                <section class="mec-wz__step" data-wz-step="who">
+                    <h2 class="mec-wz__title"><?php esc_html_e('Who organizes it?', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('Visitors see the organizer and how to contact them.', 'modern-events-calendar-lite'); ?></p>
+
+                    <div class="mec-wz-seg" data-wz-seg="organizer" role="radiogroup" aria-label="<?php esc_attr_e('Organizer', 'modern-events-calendar-lite'); ?>">
+                        <label><input type="radio" name="mec_wz_organizer_mode" value="saved" <?php checked($organizer_mode, 'saved'); ?> <?php disabled(!count($organizers)); ?>><span><?php echo mec_wz_icon('user'); ?><?php esc_html_e('Saved organizer', 'modern-events-calendar-lite'); ?></span></label>
+                        <label><input type="radio" name="mec_wz_organizer_mode" value="new"><span><?php echo mec_wz_icon('plus'); ?><?php esc_html_e('New organizer', 'modern-events-calendar-lite'); ?></span></label>
+                        <label><input type="radio" name="mec_wz_organizer_mode" value="none" <?php checked($organizer_mode, 'none'); ?>><span><?php esc_html_e('No organizer', 'modern-events-calendar-lite'); ?></span></label>
+                    </div>
+
+                    <div class="mec-wz-pane" data-wz-pane-of="organizer" data-wz-pane="saved">
+                        <div class="mec-wz-field" data-wz-field="organizer_saved">
+                            <label class="mec-wz-label" for="mec_wz_organizer_id"><?php esc_html_e('Organizer', 'modern-events-calendar-lite'); ?></label>
+                            <select class="mec-wz-select" id="mec_wz_organizer_id">
+                                <?php foreach ($organizers as $organizer): ?>
+                                <option value="<?php echo esc_attr($organizer->term_id); ?>"><?php echo esc_html($organizer->name); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <span class="mec-tooltip">
-                                <div class="box top">
-                                    <h5 class="title"><?php esc_html_e('Organizer', 'modern-events-calendar-lite'); ?></h5>
-                                    <div class="content"><p><?php esc_attr_e('Choose one of saved organizers or insert new one below.', 'modern-events-calendar-lite'); ?><a href="https://webnus.net/dox/modern-events-calendar/organizer-and-other-organizer/" target="_blank"><?php esc_html_e('Read More', 'modern-events-calendar-lite'); ?></a></p></div>
-                                </div>
-                                <i title="" class="dashicons-before dashicons-editor-help"></i>
-                            </span>
-                            <button type="button" id="mec_popup_add_organizer"><?php esc_html_e('Add Organizer'); ?></button>
+                            <p class="mec-wz-error" role="alert"></p>
                         </div>
-                        <div id="mec_organizer_new_container">
-                            <div class="mec-form-row">
-                                <div class="mec-col-6">
-                                    <input type="text" name="mec[organizer][name]" id="mec_organizer_name" value="" placeholder="<?php esc_html_e('Name', 'modern-events-calendar-lite'); ?>" />
-                                    <p class="description"><?php esc_html_e('eg. John Smith', 'modern-events-calendar-lite'); ?></p>
+                    </div>
+
+                    <div class="mec-wz-pane" data-wz-pane-of="organizer" data-wz-pane="new">
+                        <div class="mec-wz-panel">
+                            <div class="mec-wz-field" data-wz-field="organizer_name">
+                                <label class="mec-wz-label" for="mec_wz_organizer_name"><?php esc_html_e('Name', 'modern-events-calendar-lite'); ?></label>
+                                <input type="text" class="mec-wz-input" id="mec_wz_organizer_name" name="mec[organizer][name]" placeholder="<?php esc_attr_e('e.g. John Smith', 'modern-events-calendar-lite'); ?>" autocomplete="off">
+                                <p class="mec-wz-error" role="alert"></p>
+                            </div>
+                            <div class="mec-wz-grid">
+                                <div class="mec-wz-field">
+                                    <label class="mec-wz-label" for="mec_wz_organizer_email"><?php esc_html_e('Email', 'modern-events-calendar-lite'); ?><span class="mec-wz-opt"><?php esc_html_e('optional', 'modern-events-calendar-lite'); ?></span></label>
+                                    <input type="email" class="mec-wz-input" id="mec_wz_organizer_email" name="mec[organizer][email]" placeholder="name@example.com" autocomplete="off">
+                                </div>
+                                <div class="mec-wz-field">
+                                    <label class="mec-wz-label" for="mec_wz_organizer_tel"><?php esc_html_e('Phone', 'modern-events-calendar-lite'); ?><span class="mec-wz-opt"><?php esc_html_e('optional', 'modern-events-calendar-lite'); ?></span></label>
+                                    <input type="text" class="mec-wz-input" id="mec_wz_organizer_tel" name="mec[organizer][tel]" placeholder="+1 234 5678" autocomplete="off">
                                 </div>
                             </div>
-                            <div class="mec-form-row">
-                                <div class="mec-col-6">
-                                    <input type="text" name="mec[organizer][tel]" id="mec_organizer_tel" value="" placeholder="<?php esc_attr_e('Phone number.', 'modern-events-calendar-lite'); ?>" />
-                                    <p class="description"><?php esc_html_e('eg. +1 (234) 5678', 'modern-events-calendar-lite'); ?></p>
-                                </div>
-                            </div>
-                            <div class="mec-form-row">
-                                <input type="text" name="mec[organizer][email]" id="mec_organizer_email" value="" placeholder="<?php esc_attr_e('Email address.', 'modern-events-calendar-lite'); ?>" />
-                                <p class="description"><?php esc_html_e('eg. john@smith.com', 'modern-events-calendar-lite'); ?></p>
-                            </div>
-                            <div class="mec-form-row">
-                                <input type="url" name="mec[organizer][url]" id="mec_organizer_url" value="" placeholder="<?php esc_html_e('Page URL', 'modern-events-calendar-lite'); ?>" />
-                                <p class="description"><?php esc_html_e('eg. https://webnus.net', 'modern-events-calendar-lite'); ?></p>
-                            </div>
-                            <div class="mec-form-row">
-                                <div class="mec-col-12">
-                                    <input type="text" name="mec[organizer][page_label]" id="mec_organizer_page_label" value="" placeholder="<?php esc_html_e('Page Label', 'modern-events-calendar-lite'); ?>" />
-                                    <p class="description"><?php esc_html_e('eg. website name or any text', 'modern-events-calendar-lite'); ?></p>
-                                </div>
-                            </div>
-                            <div class="mec-form-row">
-                                <div class="mec-col-12">
-                                    <div class="mec-form-row mec-thumbnail-row">
-                                        <input type="hidden" name="mec[organizer][thumbnail]" id="mec_organizer_thumbnail" value="" />
-                                        <button type="button" class="mec_organizer_upload_image_button button" id="mec_organizer_thumbnail_button"><?php echo esc_html__('Choose image', 'modern-events-calendar-lite'); ?></button>
-                                    </div>
-                                </div>
-                                <div class="mec-col-12">
-                                    <div id="mec_organizer_thumbnail_img"></div>
-                                </div>
+                            <div class="mec-wz-field" style="margin-top:20px">
+                                <label class="mec-wz-label" for="mec_wz_organizer_url"><?php esc_html_e('Website', 'modern-events-calendar-lite'); ?><span class="mec-wz-opt"><?php esc_html_e('optional', 'modern-events-calendar-lite'); ?></span></label>
+                                <input type="url" class="mec-wz-input" id="mec_wz_organizer_url" name="mec[organizer][url]" placeholder="https://" autocomplete="off">
                             </div>
                         </div>
                     </div>
-                </div>
+
+                    <div class="mec-wz-pane" data-wz-pane-of="organizer" data-wz-pane="none">
+                        <div class="mec-wz-empty"><?php echo mec_wz_icon('user'); ?><span><?php esc_html_e('No organizer will be shown for this event.', 'modern-events-calendar-lite'); ?></span></div>
+                    </div>
+
+                    <input type="hidden" id="mec_wz_organizer_id_field" name="mec[organizer_id]" value="1">
+                </section>
                 <?php endif; ?>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <div class="mec-categories-tabs">
-                        <ul>
-                            <li class="mec-categories-tab-selected" data-type="all"><?php esc_html_e('All Categories', 'modern-events-calendar-lite'); ?></li>
-                            <li data-type="popular"><?php esc_html_e('Most Used', 'modern-events-calendar-lite'); ?></li>
-                        </ul>
-                    </div>
-                    <div class="mec-categories-tab-contents mec-form-row">
-                        <ul>
-                            <?php wp_terms_checklist(0, array(
-                                'taxonomy' => 'mec_category',
-                            )); ?>
-                        </ul>
-                    </div>
-                    <div class="mec-categories-add-new">
-                        <span id="mec_popup_new_category_button"><?php esc_html_e('Add New Category', 'modern-events-calendar-lite'); ?></span>
-                        <input type="text" id="mec_popup_new_category" placeholder="Press 'Enter' to add category" style="display: none;">
-                    </div>
-                </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <textarea id="mec_popup_content" name="mec[content]" rows="8"></textarea>
-                </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step++; ?>">
-                    <div class="mec-event-popup-featured-image-wrapper">
-                        <div id="mec_event_popup_featured_image_preview"></div>
-                        <div class="mec-event-popup-featured-image-button">
-                            <button type="button" id="mec_popup_upload_image_button"><?php esc_html_e('Set Featured Image', 'modern-events-calendar-lite'); ?></button>
-                            <input type="hidden" id="mec_event_popup_featured_image_thumbnail" name="mec[featured_image]" value="">
+
+                <?php /* ---------- 5. Categories & image ---------- */ ?>
+                <section class="mec-wz__step" data-wz-step="extras">
+                    <h2 class="mec-wz__title"><?php esc_html_e('Help people find it', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('Categories power the calendar filters, and a good image makes the event stand out. Both are optional.', 'modern-events-calendar-lite'); ?></p>
+
+                    <div class="mec-wz-field">
+                        <span class="mec-wz-label"><?php esc_html_e('Categories', 'modern-events-calendar-lite'); ?></span>
+                        <div class="mec-wz-chips" data-wz-chips>
+                            <?php foreach ($categories as $category): ?>
+                            <label class="mec-wz-chip"><input type="checkbox" name="tax_input[mec_category][]" value="<?php echo esc_attr($category->term_id); ?>"><span><?php echo mec_wz_icon('check'); ?><?php echo esc_html($category->name); ?></span></label>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php if (!count($categories)): ?>
+                        <p class="mec-wz-help" data-wz-chips-empty><?php esc_html_e('No categories yet. Add your first one below.', 'modern-events-calendar-lite'); ?></p>
+                        <?php endif; ?>
+                        <div class="mec-wz-addrow">
+                            <input type="text" class="mec-wz-input" id="mec_wz_new_category" placeholder="<?php esc_attr_e('New category', 'modern-events-calendar-lite'); ?>" autocomplete="off" data-wz-noenter>
+                            <button type="button" class="mec-wz-btn" data-wz-add-category><?php echo mec_wz_icon('plus'); ?><?php esc_html_e('Add', 'modern-events-calendar-lite'); ?></button>
                         </div>
                     </div>
-                </div>
-                <div class="mec-steps-content mec-steps-content-<?php echo $step; ?>">
-                    <div class="mec-steps-<?php echo $step; ?>-loading"><div class="mec-loader"></div></div>
-                    <div class="mec-steps-<?php echo $step; ?>-results">
-                        <div class="mec-steps-<?php echo $step; ?>-results-wrap">
-                            <img src="<?php echo plugin_dir_url(__FILE__ ) . '../../../assets/img/popup/char.png'; ?>" />
-                            <h3><?php esc_html_e('Your Event Has Been Created.', 'modern-events-calendar-lite'); ?></h3>
-                            <div class="mec-popup-final-buttons">
-                                <a class="mec-button-view" href="#"><?php esc_html_e('View Event', 'modern-events-calendar-lite'); ?></a>
-                                <button class="mec-button-new"><?php esc_html_e('New Event', 'modern-events-calendar-lite'); ?></button>
+
+                    <div class="mec-wz-field">
+                        <span class="mec-wz-label"><?php esc_html_e('Featured image', 'modern-events-calendar-lite'); ?></span>
+                        <div class="mec-wz-image">
+                            <div class="mec-wz-image__preview" data-wz-image-preview><?php echo mec_wz_icon('image'); ?></div>
+                            <div>
+                                <div class="mec-wz-image__actions">
+                                    <button type="button" class="mec-wz-btn" data-wz-image-pick><?php echo mec_wz_icon('image'); ?><?php esc_html_e('Choose image', 'modern-events-calendar-lite'); ?></button>
+                                    <button type="button" class="mec-wz-btn mec-wz-btn--ghost is-hidden" data-wz-image-remove><?php echo mec_wz_icon('trash'); ?><?php esc_html_e('Remove', 'modern-events-calendar-lite'); ?></button>
+                                </div>
+                                <p class="mec-wz-help"><?php esc_html_e('A wide image (around 1200 × 630) works best.', 'modern-events-calendar-lite'); ?></p>
                             </div>
                         </div>
+                        <input type="hidden" id="mec_wz_featured_image" name="mec[featured_image]" value="">
                     </div>
-                </div>
+                </section>
+
+                <?php /* ---------- 6. Review ---------- */ ?>
+                <section class="mec-wz__step" data-wz-step="review">
+                    <h2 class="mec-wz__title"><?php esc_html_e('Ready to create it?', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><?php esc_html_e('Check the details. You can change anything now, or later in the full editor.', 'modern-events-calendar-lite'); ?></p>
+
+                    <ul class="mec-wz-review">
+                        <?php
+                        $rows = [
+                            ['name', 'pen', __('Name', 'modern-events-calendar-lite'), 'details'],
+                            ['when', 'clock', __('Date & time', 'modern-events-calendar-lite'), 'when'],
+                            ['where', 'pin', __('Location', 'modern-events-calendar-lite'), 'where'],
+                        ];
+                        if ($organizers_enabled) $rows[] = ['who', 'user', __('Organizer', 'modern-events-calendar-lite'), 'who'];
+                        $rows[] = ['categories', 'tag', __('Categories', 'modern-events-calendar-lite'), 'extras'];
+                        $rows[] = ['image', 'image', __('Image', 'modern-events-calendar-lite'), 'extras'];
+                        foreach ($rows as $row):
+                        ?>
+                        <li>
+                            <span class="mec-wz-review__ico"><?php echo mec_wz_icon($row[1]); ?></span>
+                            <span class="mec-wz-review__key"><?php echo esc_html($row[2]); ?></span>
+                            <span class="mec-wz-review__val" data-wz-review="<?php echo esc_attr($row[0]); ?>"></span>
+                            <button type="button" class="mec-wz-review__edit" data-wz-goto="<?php echo esc_attr($row[3]); ?>"><?php esc_html_e('Edit', 'modern-events-calendar-lite'); ?></button>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p class="mec-wz-help"><?php echo esc_html(current_user_can('publish_posts') ? __('The event is published right away.', 'modern-events-calendar-lite') : __('The event is saved for review before it is published.', 'modern-events-calendar-lite')); ?></p>
+                </section>
+
+                <?php /* ---------- Done ---------- */ ?>
+                <section class="mec-wz__step mec-wz__step--done" data-wz-step="done" aria-live="polite">
+                    <span class="mec-wz-done__icon"><?php echo mec_wz_icon('check'); ?></span>
+                    <h2 class="mec-wz__title"><?php esc_html_e('Your event is ready', 'modern-events-calendar-lite'); ?></h2>
+                    <p class="mec-wz__lead"><strong data-wz-done-name></strong> <?php esc_html_e('has been created. Add tickets, repeats and more in the full editor.', 'modern-events-calendar-lite'); ?></p>
+                    <div class="mec-wz-done__actions">
+                        <a class="mec-wz-btn mec-wz-btn--primary" href="#" data-wz-edit><?php echo mec_wz_icon('pen'); ?><?php esc_html_e('Open in editor', 'modern-events-calendar-lite'); ?></a>
+                        <a class="mec-wz-btn" href="#" target="_blank" rel="noopener" data-wz-view><?php echo mec_wz_icon('eye'); ?><?php esc_html_e('View event', 'modern-events-calendar-lite'); ?></a>
+                        <button type="button" class="mec-wz-btn mec-wz-btn--ghost" data-wz-again><?php echo mec_wz_icon('plus'); ?><?php esc_html_e('Create another', 'modern-events-calendar-lite'); ?></button>
+                    </div>
+                </section>
             </div>
-        </div>
-        <div class="mec-next-previous-buttons">
-            <button class="mec-button-prev"><?php esc_html_e('Prev', 'modern-events-calendar-lite'); ?><img src="<?php echo plugin_dir_url(__FILE__ ) . '../../../assets/img/popup/popup-prev-icon.svg'; ?>" /></button>
-            <button class="mec-button-next"><?php esc_html_e('Next', 'modern-events-calendar-lite'); ?><img src="<?php echo plugin_dir_url(__FILE__ ) . '../../../assets/img/popup/popup-next-icon.svg'; ?>" /></button>
+
+            <div class="mec-wz__alert" role="alert"></div>
+
+            <footer class="mec-wz__foot">
+                <span class="mec-wz__progress" aria-hidden="true"><i></i></span>
+                <button type="button" class="mec-wz-btn mec-wz-btn--ghost" data-wz-back><?php echo mec_wz_icon('arrow-left'); ?><?php esc_html_e('Back', 'modern-events-calendar-lite'); ?></button>
+                <span class="mec-wz__spacer"></span>
+                <button type="button" class="mec-wz-btn mec-wz-btn--primary" data-wz-next><span data-wz-next-label><?php esc_html_e('Continue', 'modern-events-calendar-lite'); ?></span><?php echo mec_wz_icon('arrow-right'); ?></button>
+            </footer>
         </div>
     </div>
 </div>
-<?php if(!isset($settings['event_as_popup']) or (isset($settings['event_as_popup']) && $settings['event_as_popup'] == '1') or $wizard_page == "MEC-wizard"): ?>
-<?php
-$this->getFactory()->params('footer', function() use($main_page, $wizard_page, $post_type, $settings, $step)
-{
-    ?>
-    <script>
-    jQuery(document).ready(function()
-    {
-        var redirect = true;
-        var popup_wpeditor = false;
-        var current_step;
-
-        var $event_wrap = jQuery("#mec_popup_event");
-        var $e_prev = $event_wrap.find('.mec-button-prev');
-        var $e_next = $event_wrap.find('.mec-button-next');
-        var $e_new = $event_wrap.find('.mec-button-new');
-        var $e_copy = $event_wrap.find('.mec-button-copy');
-        var $e_steps = $event_wrap.find('.mec-step');
-        var $e_name = $event_wrap.find('#mec_event_name');
-        var $start_date = $event_wrap.find('#mec_start_date_popup');
-        var $end_date = $event_wrap.find('#mec_end_date_popup');
-        var $location_add = $event_wrap.find('#mec_popup_add_location');
-        var $location_dropdown = $event_wrap.find('#mec_popup_location_id');
-        var $organizer_add = $event_wrap.find('#mec_popup_add_organizer');
-        var $organizer_dropdown = $event_wrap.find('#mec_popup_organizer_id');
-        var $e_steps_content = $event_wrap.find('.mec-steps-content');
-
-        // Appending Div
-        jQuery(document).on('lity:open', function(event, instance)
-        {
-            jQuery('.mec-time-picker select').addClass('wn-mec-select-popup').niceSelect();
-        });
-
-        if(jQuery('.mec-steps-content .wn-mec-select-popup').length > 0) jQuery('.mec-steps-content .wn-mec-select-popup').niceSelect();
-
-        // Add Event Button
-        jQuery('.mec-wizard-open-popup.add-event,.wrap .page-title-action').on('click', function(e)
-        {
-            e.preventDefault();
-
-            if(jQuery(".mec-wizard-open-popup.add-event").length > 0)
-            {
-                jQuery(".mec-wizard-open-popup.add-event").addClass("active");
-                jQuery(".mec-wizard-open-popup.add-shortcode").removeClass("active");
-                jQuery(".mec-wizard-open-popup.mec-settings").removeClass("active");
-                jQuery(".mec-wizard-starter-video a").removeClass("active");
-            }
-
-            // Open Lightbox
-            lity('#mec_popup_event');
-
-            // Do Step
-            mec_event_step(1, 'next');
-        });
-
-        // Lightbox Open
-        jQuery(document).on('lity:open', function(event, instance)
-        {
-            <?php if ($main_page == "mec-events") { ?>
-                jQuery('.lity').removeClass('mec-add-shortcode-popup');
-                jQuery('.lity').addClass('mec-add-event-popup');
-            <?php } ?>
-
-            if ( jQuery(".mec-wizard-open-popup.add-event").hasClass("active") ) {
-                jQuery('.lity').addClass('mec-add-event-popup');
-            }
-            jQuery('body').css('overflow', 'hidden');
-            jQuery('.lity-wrap').removeAttr('data-lity-close');
-        });
-
-        // Lightbox Close
-        <?php if ( $wizard_page != "MEC-wizard" && !isset($_REQUEST['adminview']) ) { ?>
-        jQuery(document).on('lity:close', function(event, instance)
-        {
-            if(redirect) window.location.href = "<?php echo admin_url('post-new.php?post_type='.$post_type); ?>";
-        });
-        <?php } ?>
-        // Previous
-        $e_prev.on('click', function()
-        {
-            var new_step = parseInt(current_step)-1;
-            if(new_step <= 0) new_step = 1;
-
-            mec_event_step(new_step, 'prev');
-        });
-
-        // Next
-        $e_next.on('click', function()
-        {
-            var new_step = parseInt(current_step)+1;
-            if(new_step > <?php echo $step; ?>) new_step = <?php echo $step; ?>;
-
-            mec_event_step(new_step, 'next');
-        });
-
-        // New
-        $e_new.on('click', function()
-        {
-            $e_name.val('');
-            $start_date.val('');
-            $end_date.val('');
-
-            mec_event_step(1, 'next');
-        });
-
-        // Copy
-        $e_copy.on('click', function()
-        {
-            var $temp = jQuery("<input>");
-            jQuery("body").append($temp);
-
-            $temp.val(jQuery('.mec-popup-event code').text()).select();
-
-            document.execCommand("copy");
-            $temp.remove();
-        });
-
-        // on Submit of Shortcode Name
-        $e_name.keyup(function(e)
-        {
-            if(e.keyCode === 13)
-            {
-                mec_event_step(2, 'next');
-            }
-        });
-
-        $location_add.on('click', function()
-        {
-            $location_dropdown.val(0).trigger('change');
-            jQuery('#mec_location_new_container').show();
-        });
-
-        $location_dropdown.on('change', function()
-        {
-            jQuery('#mec_location_new_container').hide();
-        });
-
-        $organizer_add.on('click', function()
-        {
-            $organizer_dropdown.val(0).trigger('change');
-            jQuery('#mec_organizer_new_container').show();
-        });
-
-        $organizer_dropdown.on('change', function()
-        {
-            jQuery('#mec_organizer_new_container').hide();
-        });
-
-        // Category Tabs
-        jQuery('.mec-categories-tabs li').on('click', function()
-        {
-            jQuery('.mec-categories-tabs li').removeClass('mec-categories-tab-selected');
-            jQuery(this).addClass('mec-categories-tab-selected');
-
-            var type = jQuery(this).data('type');
-            if(type === 'popular')
-            {
-                jQuery('.mec-categories-tab-contents li').hide();
-                jQuery('.mec-categories-tab-contents li.popular-category').show();
-            }
-            else jQuery('.mec-categories-tab-contents li').show();
-        });
-
-        // Add New Category
-        var $new_category_button = jQuery('#mec_popup_new_category_button');
-        var $new_category = jQuery('#mec_popup_new_category');
-
-        $new_category_button.on('click', function()
-        {
-            $new_category.toggle();
-        });
-
-        $new_category.keyup(function(e)
-        {
-            if(e.keyCode === 13)
-            {
-                var category = $new_category.val();
-
-                jQuery.ajax(
-                {
-                    type: "POST",
-                    url: ajaxurl,
-                    data: "action=mec_popup_event_category&category="+category,
-                    dataType: "json",
-                    success: function(data)
-                    {
-                        if(data.success)
-                        {
-                            $new_category.val('').hide();
-                            jQuery('.mec-categories-tab-contents ul').prepend('<li id="mec_category-'+data.id+'"><label class="selectit"><input value="'+data.id+'" type="checkbox" checked="checked" name="tax_input[mec_category][]" id="in-mec_category-'+data.id+'"> '+data.name+'</label></li>');
-                        }
-                    },
-                    error: function(jqXHR, textStatus, errorThrown)
-                    {
-                    }
-                });
-            }
-        });
-
-        // Featured Image Picker
-        jQuery('#mec_popup_upload_image_button').click(function(event)
-        {
-            event.preventDefault();
-
-            var frame;
-            if(frame)
-            {
-                frame.open();
-                return;
-            }
-
-            frame = wp.media();
-            frame.on('select', function()
-            {
-                // Grab the selected attachment.
-                var attachment = frame.state().get('selection').first();
-
-                jQuery('#mec_event_popup_featured_image_preview').html('<img src="'+attachment.attributes.url+'" /><span><i class="mec-sl-close"></i></span>');
-                jQuery('#mec_event_popup_featured_image_thumbnail').val(attachment.id);
-                jQuery('.mec-event-popup-featured-image-button').hide();
-
-                jQuery("#mec_event_popup_featured_image_preview span i").on("click", function()
-                {
-                    jQuery('#mec_event_popup_featured_image_preview').html('');
-                    jQuery('#mec_event_popup_featured_image_thumbnail').val('');
-                    jQuery('.mec-event-popup-featured-image-button').show();
-                });
-
-                frame.close();
-            });
-
-            frame.open();
-        });
-
-        // Do Step
-        function mec_event_step(step, type)
-        {
-            // Validation
-            if(step === 2)
-            {
-                var name = $e_name.val();
-                if(name === '')
-                {
-                    $e_name.addClass('mec-required').focus();
-                    jQuery('.popup-sh-name-required').show();
-                    return false;
-                }
-            }
-            else if(step === 3)
-            {
-                var start_date = $start_date.val();
-                if(start_date === '')
-                {
-                    $start_date.addClass('mec-required').focus();
-                    return false;
-                }
-
-                var end_date = $end_date.val();
-                if(end_date === '')
-                {
-                    $end_date.addClass('mec-required').focus();
-                    return false;
-                }
-            }
-            else if(step === 4)
-            {
-                var location_id = $location_dropdown.val();
-                var $location_name = jQuery('#mec_location_name');
-
-                if(location_id === '0' && $location_name.val() === '')
-                {
-                    $location_name.addClass('mec-required').focus();
-                    return false;
-                }
-            }
-            else if(step === 5)
-            {
-                var organizer_id = $organizer_dropdown.val();
-                var $organizer_name = jQuery('#mec_organizer_name');
-
-                if(organizer_id === '0' && $organizer_name.val() === '')
-                {
-                    $organizer_name.addClass('mec-required').focus();
-                    return false;
-                }
-            }
-
-            // Auto Focus
-            if(step === 1)
-            {
-                $e_name.focus();
-            }
-            // Init WP Editor
-            else if(step === <?php echo (!isset($settings['organizers_status']) || $settings['organizers_status']) ? 6 : 5; ?> && !popup_wpeditor)
-            {
-                popup_wpeditor = true;
-                wp.editor.initialize('mec_popup_content',
-                {
-                    tinymce: {
-                        wpautop: true,
-                        plugins : 'charmap colorpicker compat3x directionality fullscreen hr image lists media paste tabfocus textcolor wordpress wpautoresize wpdialogs wpeditimage wpemoji wpgallery wplink wptextpattern wpview',
-                        toolbar1: 'bold italic underline strikethrough | bullist numlist | blockquote hr wp_more | alignleft aligncenter alignright | link unlink image | fullscreen | wp_adv',
-                        toolbar2: 'formatselect alignjustify forecolor | pastetext removeformat charmap | outdent indent | undo redo | wp_help'
-                    },
-                    quicktags: false,
-                    mediaButtons: true
-                });
-            }
-
-            current_step = step;
-
-            // Buttons
-            $e_prev.show();
-            $e_next.show();
-
-            if(step === 1)
-            {
-                $e_prev.hide();
-            }
-            else if(step === <?php echo $step; ?>)
-            {
-                $e_prev.hide();
-                $e_next.hide();
-            }
-
-            // Disable Redirection
-            redirect = (step !== <?php echo $step; ?>);
-
-            // Steps Bar
-            $e_steps.removeClass('mec-step-passed');
-            for(var i = 1; i <= step; i++) jQuery('.mec-step-'+i).addClass('mec-step-passed');
-
-            // Content
-            $e_steps_content.hide();
-            $e_steps_content.removeClass('mec-steps-content-active');
-
-            jQuery('.mec-steps-content-'+step).addClass('mec-steps-content-active').show();
-            jQuery('.mec-steps-content-container').removeClass('mec-steps-content-1 mec-steps-content-2 mec-steps-content-3 mec-steps-content-4 mec-steps-content-5 mec-steps-content-6 mec-steps-content-7 mec-steps-content-8').addClass('mec-steps-content-'+step);
-
-            // Save event
-            if(step === <?php echo $step; ?>) return mec_event_save();
-        }
-
-        function mec_event_save()
-        {
-            // Show Loading
-            jQuery(".mec-steps-<?php echo $step; ?>-loading").show();
-            jQuery(".mec-steps-<?php echo $step; ?>-results").hide();
-
-            var form = jQuery("#mec_popup_event_form :input").serialize();
-            form += '&mec[content]='+tinyMCE.get('mec_popup_content').getContent();
-
-            jQuery.ajax(
-            {
-                type: "POST",
-                url: ajaxurl,
-                data: "action=mec_popup_event&"+form,
-                dataType: "json",
-                success: function(data)
-                {
-                    if(data.success)
-                    {
-                        var $view = jQuery('.mec-button-view');
-                        $view.attr('href', data.link);
-
-                        jQuery(".mec-steps-<?php echo $step; ?>-loading").hide();
-                        jQuery(".mec-steps-<?php echo $step; ?>-results").show();
-                    }
-                },
-                error: function(jqXHR, textStatus, errorThrown)
-                {
-                }
-            });
-        }
-    });
-    </script>
-    <?php
-}); ?>
-<?php endif; ?>

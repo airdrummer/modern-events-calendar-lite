@@ -5643,8 +5643,6 @@ textarea.mec-import-settings-content {
 }
 
 #webnus-dashboard .info-msg p {
-  width: 70%;
-  margin: 0 auto;
   line-height: 1.8;
 }
 
@@ -12249,12 +12247,6 @@ mec_popup_event_form #mec_popup_settings .mec-image-select-wrap li input:checked
 .mec-attendees-wrapper .mec-attendees-list .mec-booking-attendees-tooltip,
 .post-type-mec-books .attendees .mec-booking-attendees-tooltip {
   position: relative;
-}
-
-.mec-attendees-wrapper .mec-attendees-list strong,
-.post-type-mec-books .attendees strong {
-  line-height: 26px;
-  padding-left: 26px;
 }
 
 .mec-attendees-wrapper .mec-attendees-list .mec-booking-attendees-tooltip:before,

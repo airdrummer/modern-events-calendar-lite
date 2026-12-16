@@ -72,17 +72,26 @@ class ClientRelay
         // whether tracking is enabled or what data was accepted.
         $reply = function () { wp_die('', '', array('response' => 204)); };
 
-        if (!$this->rate_ok()) $reply();
+        // No consent: nothing would be sent, so do no per-visitor writes
+        // (rate-limit transients, daily counters) either.
+        if (!PostHog::is_allowed()) $reply();
 
         $raw = isset($_POST['event']) ? sanitize_text_field(wp_unslash($_POST['event'])) : '';
         if (!isset(self::$allowlist[$raw])) $reply();
 
-        $props = isset($_POST['props']) && is_array($_POST['props']) ? wp_unslash($_POST['props']) : array();
+        // Site-wide daily cap per event name (checked before the per-IP rate
+        // limit, so a capped site does no transient writes per visitor).
+        $cap = $this->daily_cap($raw);
+        if (Util::daily_cap_reached('relay_' . $raw, $cap)) $reply();
+
+        if (!$this->rate_ok()) $reply();
+
+        $props = $this->read_props();
 
         $properties = array();
         foreach (self::$allowlist[$raw] as $key => $rule)
         {
-            if (!isset($props[$key])) continue;
+            if (!isset($props[$key]) || !is_scalar($props[$key])) continue;
 
             $value = $this->sanitize($props[$key], $rule);
             if ($value !== null) $properties[$key] = $value;
@@ -91,9 +100,57 @@ class ClientRelay
         // Nothing usable survived sanitizing — skip the capture call entirely.
         if (!count($properties)) $reply();
 
+        if (!Util::daily_allowance('relay_' . $raw, $cap)) $reply();
+
         (new PostHog())->capture($raw, $properties, array(), 'js');
 
         $reply();
+    }
+
+    /**
+     * The posted props as an array.
+     *
+     * tracking.js sends them as a JSON string (FormData cannot carry a nested
+     * object). Until F1/B10 this method expected a PHP array, so every relayed
+     * event was dropped. Both shapes are accepted now.
+     *
+     * @return array
+     */
+    protected function read_props()
+    {
+        if (!isset($_POST['props'])) return array();
+
+        $props = wp_unslash($_POST['props']);
+
+        if (is_string($props))
+        {
+            // The allowlisted payload is tiny; refuse anything oversized.
+            if (strlen($props) > 4096) return array();
+
+            $props = json_decode($props, true);
+        }
+
+        return is_array($props) ? $props : array();
+    }
+
+    /**
+     * Per-site daily cap for a relayed event (F1 plan, B10).
+     *
+     * Visitor events scale with traffic, not with admin activity, so without
+     * a cap a busy calendar could exhaust the shared PostHog quota alone.
+     * Default: three of each event a day. That answers "is this calendar
+     * being viewed / searched?" and, being above one, means a single crawler
+     * or forged request (the endpoint is public) cannot decide the whole
+     * day's data for the site. Filterable.
+     *
+     * @param string $event
+     * @return int
+     */
+    protected function daily_cap($event)
+    {
+        $default = 3;
+
+        return (int) apply_filters('mec_posthog_relay_daily_cap', $default, $event);
     }
 
     /**

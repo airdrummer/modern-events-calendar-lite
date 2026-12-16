@@ -36,7 +36,7 @@ defined('MECEXEC') or die();
                             <h2 class="mec-form-subtitle mec-page-section"><?php esc_html_e('Import / Export', 'modern-events-calendar-lite'); ?></h2>
                             <h5 class="mec-panel__title"><?php esc_html_e('Import', 'modern-events-calendar-lite'); ?></h5>
                             <p><?php esc_html_e('Insert your backup files below and press import to restore your site\'s options to the last backup.', 'modern-events-calendar-lite'); ?></p>
-                            <p class="mec-field__help mec-field__help--warn"><?php esc_html_e('WARNING! Restoring backup will overwrite all of your current option values. Caution Indeed.', 'modern-events-calendar-lite'); ?></p>
+                            <p class="mec-field__help mec-field__help--warn"><?php esc_html_e('Importing replaces your current settings. Credentials already saved on this site are kept when the backup omits or masks them.', 'modern-events-calendar-lite'); ?></p>
                             <div class="mec-form-row">
                                 <div class="mec-col-12">
                                     <div class="mec-import-settings-wrap">
@@ -52,6 +52,7 @@ defined('MECEXEC') or die();
                             <div class="mec-import-options-notification"></div>
 
                             <h5 class="mec-panel__title"><?php esc_html_e('Export', 'modern-events-calendar-lite'); ?></h5>
+                            <p class="mec-field__help mec-field__help--warn"><?php esc_html_e('This download omits credentials such as payment secrets, API keys, and the purchase code. Set them up separately on a new site. Older backups may contain credentials; keep those files private.', 'modern-events-calendar-lite'); ?></p>
                             <?php
                                 $nonce = wp_create_nonce("mec_settings_download");
                                 $export_link = admin_url('admin-ajax.php?action=download_settings&nonce='.$nonce);

@@ -7,15 +7,15 @@
         <div class="mec-steps-container">
             <img src="<?php echo plugin_dir_url(__FILE__ ) . '../../../assets/img/mec-logo-icon.svg'; ?>"  style="width: 50px" />
             <ul>
-                <li class="mec-step mec-step-1 mec-step-passed"><span>1</span></li>
-                <li class="mec-step mec-step-2"><span>2</span></li>
-                <li class="mec-step mec-step-3"><span>3</span></li>
-                <li class="mec-step mec-step-4"><span>4</span></li>
+                <li class="mec-step mec-step-1 mec-step-passed"><span>1</span><em><?php esc_html_e('Weekdays', 'modern-events-calendar-lite'); ?></em></li>
+                <li class="mec-step mec-step-2"><span>2</span><em><?php esc_html_e('Event pages', 'modern-events-calendar-lite'); ?></em></li>
+                <li class="mec-step mec-step-3"><span>3</span><em><?php esc_html_e('Modules', 'modern-events-calendar-lite'); ?></em></li>
+                <li class="mec-step mec-step-4"><span>4</span><em><?php esc_html_e('Single event', 'modern-events-calendar-lite'); ?></em></li>
                 <?php if($this->getPRO()) : ?>
-                <li class="mec-step mec-step-5"><span>5</span></li>
-                <li class="mec-step mec-step-6"><span>6</span></li>
+                <li class="mec-step mec-step-5"><span>5</span><em><?php esc_html_e('Booking', 'modern-events-calendar-lite'); ?></em></li>
+                <li class="mec-step mec-step-6"><span>6</span><em><?php esc_html_e('Styling', 'modern-events-calendar-lite'); ?></em></li>
                 <?php else : ?>
-                <li class="mec-step mec-step-5"><span>5</span></li>
+                <li class="mec-step mec-step-5"><span>5</span><em><?php esc_html_e('Styling', 'modern-events-calendar-lite'); ?></em></li>
                 <?php endif; ?>
             </ul>
         </div>
@@ -37,6 +37,7 @@
                     </div>
                 </div>
                 <div class="mec-step-wizard-content mec-active-step" data-step="1">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Weekdays & weekends', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Choose which days your calendar uses.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_weekdays_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <?php $weekdays = $this->main->get_weekday_i18n_labels(); ?>
@@ -70,6 +71,7 @@
                     </form>
                 </div>
                 <div class="mec-step-wizard-content" data-step="2">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Event pages', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Set the archive page, the main slug and the single event style.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_slug_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -209,6 +211,7 @@
                     </form>
                 </div>
                 <div class="mec-step-wizard-content" data-step="3">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Modules', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Turn on the modules you need.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_module_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -310,6 +313,7 @@
                     </form>
                 </div>
                 <div class="mec-step-wizard-content" data-step="4">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Single event', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Choose what appears on a single event page.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_single_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -361,6 +365,7 @@
                 </div>
                 <?php if($this->getPRO()) : ?>
                 <div class="mec-step-wizard-content" data-step="5">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Booking', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Set up how visitors book your events.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_booking_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -437,6 +442,7 @@
                     </form>
                 </div>
                 <div class="mec-step-wizard-content" data-step="6">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Styling', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Choose the colour skin of your calendar.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_styling_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -500,6 +506,7 @@
                 </div>
                 <?php else: ?>
                 <div class="mec-step-wizard-content" data-step="5">
+                    <div class="mec-step-head"><h3><?php esc_html_e('Styling', 'modern-events-calendar-lite'); ?></h3><p><?php esc_html_e('Choose the colour skin of your calendar.', 'modern-events-calendar-lite'); ?></p></div>
                     <form id="mec_save_styling_form">
                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr($nonce); ?>">
                         <div class="mec-form-row">
@@ -718,7 +725,7 @@ $this->getFactory()->params('footer', function()
                 {
                     type: "POST",
                     url: ajaxurl,
-                    data: "action=wizard_import_dummy_events",
+                    data: "action=wizard_import_dummy_events&_wpnonce=<?php echo esc_js(wp_create_nonce('mec_options_wizard')); ?>",
                     beforeSend: function () {
                         import_loading(true)
                     },
@@ -745,7 +752,7 @@ $this->getFactory()->params('footer', function()
                 {
                     type: "POST",
                     url: ajaxurl,
-                    data: "action=wizard_import_dummy_shortcodes",
+                    data: "action=wizard_import_dummy_shortcodes&_wpnonce=<?php echo esc_js(wp_create_nonce('mec_options_wizard')); ?>",
                     beforeSend: function () {
                         import_loading(true)
                     },

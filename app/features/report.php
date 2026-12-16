@@ -172,7 +172,8 @@ class MEC_feature_report extends MEC_base
         $dir = trailingslashit($upload_dir['basedir']) . ltrim($subdir, '/');
         if (!file_exists($dir)) wp_mkdir_p($dir);
 
-        $filename = 'mec_export_purge_' . date('Ymd_His') . '.csv';
+        // The file stays in the public uploads folder, so its name must not be guessable
+        $filename = 'mec_export_purge_' . date('Ymd_His') . '_' . wp_generate_password(24, false) . '.csv';
         $filepath = trailingslashit($dir) . $filename;
 
         $handle = fopen($filepath, 'w');
@@ -180,7 +181,7 @@ class MEC_feature_report extends MEC_base
 
         // UTF-8 BOM
         fwrite($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
-        foreach ($csv_rows as $r) fputcsv($handle, $r, "\t");
+        foreach ($csv_rows as $r) fputcsv($handle, $this->main->csv_safe_row($r), "\t");
         fclose($handle);
 
         $fileurl = trailingslashit($upload_dir['baseurl']) . ltrim($subdir, '/') . '/' . $filename;
@@ -235,54 +236,82 @@ class MEC_feature_report extends MEC_base
         if (!wp_verify_nonce(sanitize_text_field($_REQUEST['nonce']), 'mec_settings_nonce')) exit();
 
         $event_id = sanitize_text_field($_POST['event_id']);
+        if ($event_id != 'none') $event_id = (int) $event_id;
+
+        // No event is selected
+        if ($event_id == 'none') wp_die();
 
         $booking_options = get_post_meta($event_id, 'mec_booking', true);
-        $bookings_all_occurrences = $booking_options['bookings_all_occurrences'] ?? 0;
+        $bookings_all_occurrences = is_array($booking_options) && isset($booking_options['bookings_all_occurrences']) ? (int) $booking_options['bookings_all_occurrences'] : 0;
 
-        if ($event_id != 'none')
+        $date_format = isset($this->ml_settings['booking_date_format1']) && trim($this->ml_settings['booking_date_format1'])
+            ? $this->ml_settings['booking_date_format1']
+            : 'Y-m-d';
+
+        if (get_post_meta($event_id, 'mec_repeat_type', true) === 'custom_days') $date_format .= ' ' . get_option('time_format');
+
+        $dates = [];
+        foreach ($this->db->select("SELECT `tstart`, `tend` FROM `#__mec_dates` WHERE `post_id`='" . $event_id . "' ORDER BY `tstart` ASC LIMIT 100") as $date) $dates[(int) $date->tstart] = (int) $date->tend;
+
+        // Dates with bookings: always listed, also when they are not among the first dates of a
+        // long series or when the event was rescheduled after the booking.
+        $booked = [];
+        if (!$bookings_all_occurrences)
         {
-            $dates = $this->db->select("SELECT `tstart`, `tend` FROM `#__mec_dates` WHERE `post_id`='" . $event_id . "' LIMIT 100");
-            $occurrence = count($dates) ? reset($dates)->tstart : '';
-
-            $date_format = isset($this->ml_settings['booking_date_format1']) && trim($this->ml_settings['booking_date_format1'])
-                ? $this->ml_settings['booking_date_format1']
-                : 'Y-m-d';
-
-            if (get_post_meta($event_id, 'mec_repeat_type', true) === 'custom_days') $date_format .= ' ' . get_option('time_format');
-
-            echo '<div class="mec-form-row mec-field mec-reports-selectbox-dates"><div class="mec-field__label"><span>' . esc_html__("Date", "modern-events-calendar-lite") . '</span></div><div class="mec-field__control"><select name="mec-report-event-dates" class="mec-reports-selectbox" onchange="mec_event_attendees(' . esc_attr($event_id) . ', this.value);">';
-            echo '<option value="none">' . esc_html__("Select Date", "modern-events-calendar-lite") . '</option>';
-
-            if ($bookings_all_occurrences)
+            $rows = $this->db->select("SELECT b.`timestamp`, COUNT(*) AS `total`, MAX(d.`tend`) AS `tend` FROM (SELECT DISTINCT `booking_id`, `event_id`, `timestamp` FROM `#__mec_bookings` WHERE `event_id`='" . $event_id . "' AND `status` IN ('publish', 'future') AND `confirmed`='1' AND `verified`='1') b INNER JOIN `#__posts` p ON p.`ID`=b.`booking_id` LEFT JOIN (SELECT `tstart`, MAX(`tend`) AS `tend` FROM `#__mec_dates` WHERE `post_id`='" . $event_id . "' GROUP BY `tstart`) d ON d.`tstart`=b.`timestamp` GROUP BY b.`timestamp` ORDER BY b.`timestamp` ASC");
+            foreach ((array) $rows as $row)
             {
-                echo '<option value="all">' . esc_html__("All", "modern-events-calendar-lite") . '</option>';
+                $timestamp = (int) $row->timestamp;
+
+                $booked[$timestamp] = (int) $row->total;
+                if (!isset($dates[$timestamp])) $dates[$timestamp] = $row->tend ? (int) $row->tend : $timestamp;
             }
-
-            foreach ($dates as $date)
-            {
-                $start = [
-                    'date' => date('Y-m-d', $date->tstart),
-                    'hour' => date('h', $date->tstart),
-                    'minutes' => date('i', $date->tstart),
-                    'ampm' => date('A', $date->tstart),
-                ];
-
-                $end = [
-                    'date' => date('Y-m-d', $date->tend),
-                    'hour' => date('h', $date->tend),
-                    'minutes' => date('i', $date->tend),
-                    'ampm' => date('A', $date->tend),
-                ];
-
-                echo '<option value="' . esc_attr($date->tstart) . '" ' . ($occurrence == $date->tstart ? 'class="selected-day"' : '') . '>' . strip_tags($this->main->date_label($start, $end, $date_format, ' - ', false)) . '</option>';
-            }
-
-            echo '</select></div></div>';
         }
-        else
+
+        ksort($dates);
+
+        // The Booking Report page groups the dates; addons (RSVP) use the plain list of options
+        $grouped = !empty($_POST['grouped']);
+
+        $options = ['booked' => '', 'other' => ''];
+        foreach ($dates as $tstart => $tend)
         {
-            echo '';
+            $start = [
+                'date' => date('Y-m-d', $tstart),
+                'hour' => date('h', $tstart),
+                'minutes' => date('i', $tstart),
+                'ampm' => date('A', $tstart),
+            ];
+
+            $end = [
+                'date' => date('Y-m-d', $tend),
+                'hour' => date('h', $tend),
+                'minutes' => date('i', $tend),
+                'ampm' => date('A', $tend),
+            ];
+
+            $label = trim(strip_tags($this->main->date_label($start, $end, $date_format, ' - ', false)));
+            if ($grouped && isset($booked[$tstart])) $label = sprintf(_n('%1$s (%2$s booking)', '%1$s (%2$s bookings)', $booked[$tstart], 'modern-events-calendar-lite'), $label, number_format_i18n($booked[$tstart]));
+
+            $options[$grouped && isset($booked[$tstart]) ? 'booked' : 'other'] .= '<option value="' . esc_attr($tstart) . '">' . esc_html($label) . '</option>';
         }
+
+        // Only a bare select is returned: it is placed in the date field of the page, and
+        // addons read and remove it by the .mec-reports-selectbox-dates class.
+        echo '<select name="mec-report-event-dates" class="mec-reports-selectbox mec-reports-selectbox-dates" aria-label="' . esc_attr__('Date', 'modern-events-calendar-lite') . '" onchange="mec_event_attendees(' . esc_attr($event_id) . ', this.value);">';
+        echo '<option value="none">' . esc_html__("Select Date", "modern-events-calendar-lite") . '</option>';
+
+        if ($bookings_all_occurrences) echo '<option value="all">' . esc_html__("All", "modern-events-calendar-lite") . '</option>';
+        elseif ($grouped && count($booked) > 1) echo '<option value="">' . esc_html__('All dates', 'modern-events-calendar-lite') . '</option>';
+
+        if ($options['booked'] !== '' && $options['other'] !== '')
+        {
+            echo '<optgroup label="' . esc_attr__('Dates with bookings', 'modern-events-calendar-lite') . '">' . $options['booked'] . '</optgroup>';
+            echo '<optgroup label="' . esc_attr__('Other dates', 'modern-events-calendar-lite') . '">' . $options['other'] . '</optgroup>';
+        }
+        else echo $options['booked'] . $options['other'];
+
+        echo '</select>';
 
         wp_die();
     }
@@ -310,9 +339,8 @@ class MEC_feature_report extends MEC_base
         if (count($attendees))
         {
             $html .= $this->main->get_attendees_table($attendees, $id, $occurrence);
-            $email_button = '<p class="description mec-report-email-hint">' . esc_html__('If you want to send an email, first select your attendees and then click in the button below, please.', 'modern-events-calendar-lite') . '</p><button class="button button-primary mec-report-email-button" data-id="' . esc_attr($id) . '" onclick="mec_submit_event_email(' . esc_attr($id) . ');">' . esc_html__('Send Email', 'modern-events-calendar-lite') . '</button>';
 
-            // Certificate
+            $certificate = '';
             if ($occurrence && isset($this->settings['certificate_status']) && $this->settings['certificate_status'])
             {
                 $certificates = get_posts([
@@ -324,32 +352,39 @@ class MEC_feature_report extends MEC_base
                 ]);
 
                 $certificate_options = '';
-                foreach ($certificates as $certificate)
+                foreach ($certificates as $certificate_post)
                 {
-                    $certificate_options .= '<option value="' . esc_attr($certificate->ID) . '">' . esc_html($certificate->post_title) . '</option>';
+                    $certificate_options .= '<option value="' . esc_attr($certificate_post->ID) . '">' . esc_html($certificate_post->post_title) . '</option>';
                 }
 
-                $email_button .= '<div class="mec-panel mec-report-certificate-wrap">
-                    <h5 class="mec-panel__title">' . esc_html__('Certificate', 'modern-events-calendar-lite') . '</h5>
-                    <div class="mec-form-row mec-field">
-                        <div class="mec-field__label">
-                            <label for="certificate_select">' . esc_html__('Certificate', 'modern-events-calendar-lite') . '</label>
-                        </div>
-                        <div class="mec-field__control">
-                            <select id="certificate_select" name="certificate" title="' . esc_attr__('Certificate', 'modern-events-calendar-lite') . '">
-                                <option value="">-----</option>
-                                ' . $certificate_options . '
-                            </select>
-                            <button class="button button-primary" data-id="' . esc_attr($id) . '" onclick="mec_certificate_send();">' . esc_html__('Send Certificate', 'modern-events-calendar-lite') . '</button>
-                        </div>
-                    </div>
-                    <div id="mec-certificate-message"></div>
+                $certificate = '<div class="mec-report-certificate-wrap">
+                    <select id="certificate_select" name="certificate" aria-label="' . esc_attr__('Certificate', 'modern-events-calendar-lite') . '">
+                        <option value="">' . esc_html__('Select certificate', 'modern-events-calendar-lite') . '</option>
+                        ' . $certificate_options . '
+                    </select>
+                    <button type="button" class="button mec-report-needs-selection" data-id="' . esc_attr($id) . '" onclick="mec_certificate_send();" disabled>' . esc_html__('Send Certificate', 'modern-events-calendar-lite') . '</button>
+                    <input type="hidden" id="mec_send_certificates_nonce" value="' . esc_attr(wp_create_nonce('mec_send_certificates')) . '">
                 </div>';
             }
+
+            $total = count($attendees);
+            $email_button = '<div class="mec-report-toolbar">
+                <div class="mec-report-summary">
+                    <strong>' . esc_html(sprintf(_n('%s attendee', '%s attendees', $total, 'modern-events-calendar-lite'), number_format_i18n($total))) . '</strong>
+                    <span class="mec-report-email-hint">' . esc_html__('Select one or more attendees', 'modern-events-calendar-lite') . '</span>
+                    <span class="mec-report-selected" aria-live="polite">' . sprintf(esc_html__('%s selected', 'modern-events-calendar-lite'), '<span>0</span>') . '</span>
+                </div>
+                <input type="search" class="mec-report-search" placeholder="' . esc_attr__('Search name or email', 'modern-events-calendar-lite') . '" aria-label="' . esc_attr__('Search name or email', 'modern-events-calendar-lite') . '">
+                <div class="mec-report-actions">
+                    ' . $certificate . '
+                    <button type="button" class="button button-primary mec-report-email-button mec-report-needs-selection" data-id="' . esc_attr($id) . '" onclick="mec_submit_event_email(' . esc_attr($id) . ');" disabled>' . esc_html__('Send Email', 'modern-events-calendar-lite') . '</button>
+                </div>
+            </div>
+            <div id="mec-certificate-message" aria-live="polite"></div>';
         }
         else
         {
-            $html .= '<p>' . esc_html__("No Attendees Found!", 'modern-events-calendar-lite') . '</p>';
+            $html .= '<p>' . esc_html__('No attendees found for this date.', 'modern-events-calendar-lite') . '</p>';
             $email_button = '';
         }
 

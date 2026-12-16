@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS `#__mec_events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `ID` (`id`),
   UNIQUE KEY `post_id` (`post_id`),
-  KEY `date_filters` (`start`, `end`, `repeat`, `rinterval`, `year`, `month`, `day`, `week`, `weekday`, `weekdays`, `time_start`, `time_end`)
+  KEY `date_filters` (`start`, `end`, `repeat`, `rinterval`, `time_start`, `time_end`)
 ) DEFAULT CHARSET=[:CHARSET:] COLLATE=[:COLLATE:] AUTO_INCREMENT=1;
 
 CREATE TABLE IF NOT EXISTS `#__mec_dates` (
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS `#__mec_bookings` (
   `date` datetime NOT NULL,
   `timestamp` int UNSIGNED NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `event_id` (`event_id`, `ticket_ids`, `status`, `confirmed`, `verified`, `date`),
+  KEY `event_id` (`event_id`, `status`, `confirmed`, `verified`, `date`),
   KEY `booking_id` (`booking_id`),
   KEY `timestamp` (`timestamp`),
   KEY `user_id` (`user_id`)

@@ -76,7 +76,9 @@ elseif($week_start == 5) // Friday
 
                     $start = $this->main->get_start_time_of_multiple_days($event->ID, $occurrence);
 
-                    $attendees = $this->main->get_event_attendees($event->ID, $start);
+                    // This template is also reachable through the public "load month" AJAX request, so attendee data needs its own permission check
+                    $can_view_attendees = (current_user_can('mec_bookings') || current_user_can('manage_options') || $this->main->user_can_manage_event($event->ID));
+                    $attendees = $can_view_attendees ? $this->main->get_event_attendees($event->ID, $start) : [];
                     $attendees_count = count($attendees);
 
                     echo '<div class="'.($this->main->is_expired($event) ? 'mec-past-event ' : '').'ended-relative simple-skin-ended">';
@@ -84,8 +86,11 @@ elseif($week_start == 5) // Friday
                     echo '<h4 class="mec-event-title">'.esc_html(apply_filters('mec_occurrence_event_title', $event->data->title, $event)).'</h4>'.MEC_kses::element($this->main->get_normal_labels($event, $display_label).$this->main->display_cancellation_reason($event, $reason_for_cancellation));
                     do_action('mec_shortcode_virtual_badge', $event->data->ID);
                     echo '</a>';
-                    echo '<div id="mec_attendees_'.$event->ID.'_'.$occurrence.'_count" class="mec-admin-calendar-attendees-count">'.sprintf(esc_html__('%s attendees', 'modern-events-calendar-lite'), $attendees_count).'</div>';
-                    echo '<div id="mec_attendees_'.$event->ID.'_'.$occurrence.'_table" class="mec-attendees-table lity-hide">'.$this->main->get_attendees_table($attendees, $event->ID, $occurrence, false).'</div>';
+                    if($can_view_attendees)
+                    {
+                        echo '<div id="mec_attendees_'.$event->ID.'_'.$occurrence.'_count" class="mec-admin-calendar-attendees-count">'.sprintf(esc_html__('%s attendees', 'modern-events-calendar-lite'), $attendees_count).'</div>';
+                        echo '<div id="mec_attendees_'.$event->ID.'_'.$occurrence.'_table" class="mec-attendees-table lity-hide">'.$this->main->get_attendees_table($attendees, $event->ID, $occurrence, false).'</div>';
+                    }
                     echo '</div>';
 
                     // Attendees click handler is now delegated in assets/js/admin-calendar.js

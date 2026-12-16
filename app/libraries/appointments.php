@@ -88,7 +88,9 @@ class MEC_appointments extends MEC_base
                     $periods[] = $slot;
                 }
 
-                $adjusted_map[$day['date']] = $periods;
+                // The editor can hold several rows for the same date, so merge them
+                // instead of letting the last row replace the earlier ones.
+                $adjusted_map[$day['date']] = array_merge($adjusted_map[$day['date']] ?? [], $periods);
             }
 
             unset($day);
@@ -128,7 +130,7 @@ class MEC_appointments extends MEC_base
             {
                 $periods = $adjusted_map[$date];
                 $g = $this->generate_slots([0 => $periods], $duration, $buffer);
-                $day_slots = $g[0] ?? [];
+                $day_slots = $this->unique_slots($g[0] ?? []);
 
                 foreach ($day_slots as $day_slot)
                 {
@@ -167,7 +169,7 @@ class MEC_appointments extends MEC_base
             foreach ($adjusted_map as $date => $periods)
             {
                 $g = $this->generate_slots([0 => $periods], $duration, $buffer);
-                $adjusted_slots[$date] = $g[0] ?? [];
+                $adjusted_slots[$date] = $this->unique_slots($g[0] ?? []);
             }
 
             $timezone = wp_timezone();
@@ -185,9 +187,6 @@ class MEC_appointments extends MEC_base
                     if($tmp_start_ts > $start_ts) $start_ts = $tmp_start_ts;
                 }
             }
-
-            $start_slot_ts = null;
-            $end_slot_ts = null;
 
             for ($i = 0; $i < 180; $i++)
             {
@@ -226,9 +225,6 @@ class MEC_appointments extends MEC_base
                     if (is_null($end_hour)) $end_hour = wp_date('h', $et);
                     if (is_null($end_minutes)) $end_minutes = wp_date('i', $et);
                     if (is_null($end_ampm)) $end_ampm = wp_date('A', $et);
-                    if (is_null($start_slot_ts)) $start_slot_ts = $st;
-                    if (is_null($end_slot_ts)) $end_slot_ts = $et;
-
                     $start_time = wp_date('h-i-A', $st);
                     $end_time = wp_date('h-i-A', $et);
 
@@ -249,16 +245,8 @@ class MEC_appointments extends MEC_base
         $in_days_str = trim($in_days_str, ', ');
         $repeat_type = 'custom_days';
 
-        if (isset($this->settings['time_format']) and $this->settings['time_format'] == 24)
-        {
-            $day_start_seconds = $this->main->time_to_seconds($this->main->to_24hours($start_hour, null, 'start'), $start_minutes);
-            $day_end_seconds = $this->main->time_to_seconds($this->main->to_24hours($end_hour, null), $end_minutes);
-        }
-        else
-        {
-            $day_start_seconds = $this->main->time_to_seconds($this->main->to_24hours($start_hour, $start_ampm, 'start'), $start_minutes);
-            $day_end_seconds = $this->main->time_to_seconds($this->main->to_24hours($end_hour, $end_ampm), $end_minutes);
-        }
+        $day_start_seconds = $this->main->time_to_seconds($this->main->to_24hours($start_hour, $start_ampm, 'start'), $start_minutes);
+        $day_end_seconds = $this->main->time_to_seconds($this->main->to_24hours($end_hour, $end_ampm), $end_minutes);
 
         if ($end_date === $start_date && $day_end_seconds < $day_start_seconds)
         {
@@ -275,13 +263,13 @@ class MEC_appointments extends MEC_base
         update_post_meta($event_id, 'mec_date', [
             'start' => [
                 'date' => $start_date,
-                'hour' => wp_date('g', $start_slot_ts),
+                'hour' => ltrim((string) $start_hour, '0'),
                 'minutes' => $start_minutes,
                 'ampm' => $start_ampm,
             ],
             'end' => [
                 'date' => $end_date,
-                'hour' => wp_date('g', $end_slot_ts),
+                'hour' => ltrim((string) $end_hour, '0'),
                 'minutes' => $end_minutes,
                 'ampm' => $end_ampm,
             ],
@@ -317,14 +305,44 @@ class MEC_appointments extends MEC_base
         update_post_meta($event_id, 'mec_public', $display_in_shortcodes ? 1 : 0);
         update_post_meta($event_id, 'mec_in_days', $in_days_str);
 
+        // The first slot is the event's own start/end, so the events table must
+        // carry it too; otherwise the first occurrence keeps the hidden date
+        // fields of the event form.
+        $first_slot_sql = $start_date && $end_date
+            ? "`start`='".esc_sql($start_date)."', `end`='".esc_sql($end_date)."', `time_start`='".esc_sql($day_start_seconds)."', `time_end`='".esc_sql($day_end_seconds)."', "
+            : '';
+
         $db = $this->getDB();
-        $db->q("UPDATE `#__mec_events` SET `repeat`=1, `rinterval`=null, `days`='".esc_sql($in_days_str)."' WHERE `post_id`='".esc_sql($event_id)."'");
+        $db->q("UPDATE `#__mec_events` SET ".$first_slot_sql."`repeat`=1, `rinterval`=null, `days`='".esc_sql($in_days_str)."' WHERE `post_id`='".esc_sql($event_id)."'");
 
         update_post_meta($event_id, 'mec_appointments', $config);
+
+        // save_event cached the event data and meta before the appointment
+        // overwrote its dates; reschedule must read the new ones.
+        wp_cache_delete($event_id, 'mec-events-data');
+        $cache = $this->getCache();
+        $cache->delete('meta-'.$event_id.'-0');
+        $cache->delete('meta-'.$event_id.'-1');
 
         // Update Schedule
         $schedule = $this->getSchedule();
         $schedule->reschedule($event_id, 500);
+    }
+
+    /**
+     * Remove identical slots (e.g. the same period entered twice) and sort by start time.
+     */
+    private function unique_slots(array $slots): array
+    {
+        $unique = [];
+        foreach ($slots as $slot) $unique[$slot['start'].'-'.$slot['end']] = $slot;
+
+        $unique = array_values($unique);
+        usort($unique, function ($a, $b) {
+            return strcmp($a['start'], $b['start']) ?: strcmp($a['end'], $b['end']);
+        });
+
+        return $unique;
     }
 
     public function generate_slots(array $availability, int $duration = 10, int $buffer = 0): array

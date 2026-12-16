@@ -248,7 +248,7 @@ class MEC_notifications extends MEC_base
         $file = $upload_dir['path'].'/mec_attendees.csv';
         $handle = fopen($file, 'w');
 
-        foreach ($rows as $row) fputcsv($handle, $row);
+        foreach ($rows as $row) fputcsv($handle, $this->main->csv_safe_row($row));
         fclose($handle);
 
         // Date & Time Formats
@@ -2705,6 +2705,19 @@ class MEC_notifications extends MEC_base
         }
 
         $message = str_replace('%%ticket_name_time%%', trim($ticket_name_time, ', '), $message);
+
+        // Ticket Summary (e.g. 1x Adult, 2x Child)
+        if (strpos($message, '%%ticket_summary%%') !== false)
+        {
+            $ticket_summary = [];
+            foreach (array_count_values(array_map('trim', $ticket_ids)) as $summary_ticket_id => $summary_count)
+            {
+                if (!isset($tickets[$summary_ticket_id]['name'])) continue;
+                $ticket_summary[] = $summary_count . 'x ' . $tickets[$summary_ticket_id]['name'];
+            }
+
+            $message = str_replace('%%ticket_summary%%', implode(', ', $ticket_summary), $message);
+        }
 
         $gmt_offset_seconds = $this->main->get_gmt_offset_seconds($start_timestamp, $event_id);
         $event_title = get_the_title($event_id);

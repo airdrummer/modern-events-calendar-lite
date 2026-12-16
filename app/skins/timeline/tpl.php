@@ -70,18 +70,12 @@ do_action('mec_timeline_skin_head');
 
     <?php if($this->sf_status) echo MEC_kses::full($this->sf_search_form()); ?>
 
-    <?php if($this->found): ?>
     <div class="mec-skin-timeline-events-container" id="mec_skin_events_<?php echo esc_attr($this->id); ?>">
-        <?php echo MEC_kses::full($items_html); ?>
+        <?php if($this->found) echo MEC_kses::full($items_html); ?>
     </div>
-    <div class="mec-skin-timeline-no-events-container mec-util-hidden" id="mec_skin_no_events_<?php echo esc_attr($this->id); ?>">
+    <div class="mec-skin-timeline-no-events-container<?php if($this->found) echo ' mec-util-hidden'; ?>" id="mec_skin_no_events_<?php echo esc_attr($this->id); ?>">
         <?php $this->main->display_not_found_message(); ?>
     </div>
-    <?php else: ?>
-    <div class="mec-skin-timeline-events-container" id="mec_skin_events_<?php echo esc_attr($this->id); ?>">
-        <?php $this->main->display_not_found_message(); ?>
-    </div>
-    <?php endif; ?>
 
     <?php echo $this->get_pagination_bar(); ?>
 

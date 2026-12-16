@@ -90,7 +90,8 @@ $with_css = $is_load_more ? false : true;
                             $mec_enqueue_custom_css[ $this->style ] = true;
                         }
 
-                        echo \Elementor\Plugin::instance()->frontend->get_builder_content_for_display($this->style, $with_css);
+                        // The style ID can come from the public AJAX request, so never render a layout the visitor is not allowed to read
+                        if(get_post_status($this->style) === 'publish' || current_user_can('read_post', (int) $this->style)) echo \Elementor\Plugin::instance()->frontend->get_builder_content_for_display($this->style, $with_css);
                         echo '</article></div>';
 
                         if($rcount == $count)

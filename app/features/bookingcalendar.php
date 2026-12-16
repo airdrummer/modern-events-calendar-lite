@@ -69,8 +69,11 @@ class MEC_feature_bookingcalendar extends MEC_base
         // Render
         $render = $this->getRender();
 
-        $event_id = isset($_REQUEST['event_id']) ? sanitize_text_field($_REQUEST['event_id']) : NULL;
-        $uniqueid = isset($_REQUEST['uniqueid']) ? sanitize_text_field($_REQUEST['uniqueid']) : NULL;
+        $event_id = isset($_REQUEST['event_id']) ? (int) $_REQUEST['event_id'] : 0;
+        $uniqueid = isset($_REQUEST['uniqueid']) ? preg_replace('/[^A-Za-z0-9_-]/', '', sanitize_text_field($_REQUEST['uniqueid'])) : NULL;
+
+        // This request is public, so unpublished events are not rendered
+        if(get_post_status($event_id) !== 'publish' && !current_user_can('read_post', $event_id)) $this->main->response(array('html' => ''));
         $year = isset($_REQUEST['year']) ? sanitize_text_field($_REQUEST['year']) : NULL;
         $month = isset($_REQUEST['month']) ? sanitize_text_field($_REQUEST['month']) : NULL;
 
@@ -88,7 +91,7 @@ class MEC_feature_bookingcalendar extends MEC_base
         $data->data = $rendered;
 
         // Get Event Dates
-        $records = $this->getDB()->select("SELECT * FROM `#__mec_dates` WHERE `post_id`='".$event_id."' AND ((`dstart` <= '".$start."' AND `dend` >= '".$end."') OR (`dstart` <= '".$start."' AND `dend` >= '".$start."' AND `dend` <= '".$end."') OR (`dstart` >= '".$start."' AND `dend` <= '".$end."') OR (`dstart` >= '".$start."' AND `dstart` <= '".$end."' AND `dend` >= '".$end."'))", 'loadAssocList');
+        $records = $this->getDB()->select($this->getDB()->prepare("SELECT * FROM `#__mec_dates` WHERE `post_id`=%d AND ((`dstart` <= %s AND `dend` >= %s) OR (`dstart` <= %s AND `dend` >= %s AND `dend` <= %s) OR (`dstart` >= %s AND `dend` <= %s) OR (`dstart` >= %s AND `dstart` <= %s AND `dend` >= %s))", $event_id, $start, $end, $start, $start, $end, $start, $end, $start, $end, $end), 'loadAssocList');
 
         $dates = [];
         foreach($records as $record)

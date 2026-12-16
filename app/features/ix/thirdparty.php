@@ -188,7 +188,14 @@ include MEC::import('app.features.ix.header', true, true);
             data: "action=mec_ix_thirdparty_import&step="+step+"&"+data,
             success: function(data)
             {
-                mec_ix_thirdparty_log(data.imported + " / " + data.all + " <?php echo esc_js(esc_html__('imported.', 'modern-events-calendar-lite')); ?>");
+                const status = typeof data.skipped === 'number'
+                    ? "<?php echo esc_js(esc_html__('processed.', 'modern-events-calendar-lite')); ?>"
+                    : "<?php echo esc_js(esc_html__('imported.', 'modern-events-calendar-lite')); ?>";
+                mec_ix_thirdparty_log(data.imported + " / " + data.all + " " + status);
+                if (data.skipped > 0)
+                {
+                    mec_ix_thirdparty_log("<?php echo esc_js(esc_html__('Events not imported in this batch:', 'modern-events-calendar-lite')); ?> " + data.skipped, 'error');
+                }
 
                 if(data.finished)
                 {

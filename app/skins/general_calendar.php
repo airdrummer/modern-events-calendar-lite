@@ -174,7 +174,7 @@ class MEC_skin_general_calendar extends MEC_skins
                 $event_title = $event->data->title;
                 $event_link = $this->main->get_event_date_permalink($event, $event->date['start']['date']);
                 $event_color = $this->get_event_color_dot($event, true);
-                $event_content = $event->data->content;
+                $event_content = post_password_required($event->data->ID) ? '' : $event->data->content;
                 $event_date_start = $this->main->date_i18n('c', $event->date['start']['timestamp']);
                 $event_date_start_str = $event->date['start']['timestamp'];
                 $event_date_end = $this->main->date_i18n('c', $event->date['end']['timestamp']);

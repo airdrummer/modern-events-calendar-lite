@@ -172,16 +172,23 @@ class MEC_icons
                 <?php foreach($all as $key => $icon): if(!in_array($section, $icon['modules'])) continue; $current = isset($values[$key]) && trim($values[$key]) ? $values[$key] : ''; ?>
                 <div class="mec-icon mec-image-picker-wrapper" id="mec-icons-<?php echo esc_attr($key); ?>">
                     <div class="mec-icon-default">
-                        <span class="default"><?php echo $icon['default']; ?></span>
-                        <label for="mec_icons_<?php echo esc_attr($key); ?>"><?php echo esc_html($icon['name']); ?></label>
+                        <?php /* one tile: the default glyph, replaced by the uploaded image when there is one (CSS) */ ?>
+                        <span class="mec-icon-tile" aria-hidden="true">
+                            <span class="default"><?php echo $icon['default']; ?></span>
+                            <span class="mec-image-picker-preview-wrapper <?php echo $current ? '' : 'w-hidden'; ?>">
+                                <span class="mec-image-picker-preview"><img src="<?php echo esc_url_raw($current); ?>" alt=""></span>
+                            </span>
+                        </span>
+                        <span class="mec-icon-meta">
+                            <label for="mec_icons_<?php echo esc_attr($key); ?>"><?php echo esc_html($icon['name']); ?></label>
+                            <span class="mec-icon-state mec-icon-state--default"><?php esc_html_e('Default icon', 'modern-events-calendar-lite'); ?></span>
+                            <span class="mec-icon-state mec-icon-state--custom"><?php esc_html_e('Custom icon', 'modern-events-calendar-lite'); ?></span>
+                        </span>
                     </div>
                     <div class="mec-icon-uploader">
                         <button type="button" class="button button-secondary mec-image-picker-upload <?php echo $current ? 'w-hidden' : ''; ?>" id="mec_icons_<?php echo esc_attr($key); ?>"><?php esc_html_e('Upload', 'modern-events-calendar-lite'); ?></button>
-                        <button type="button" class="button button-secondary mec-image-picker-remove <?php echo $current ? '' : 'w-hidden'; ?>"><?php esc_html_e('Remove', 'modern-events-calendar-lite'); ?></button>
+                        <button type="button" class="button button-secondary mec-image-picker-remove <?php echo $current ? '' : 'w-hidden'; ?>" aria-label="<?php echo esc_attr(sprintf(__('Remove the custom %s', 'modern-events-calendar-lite'), $icon['name'])); ?>"><?php esc_html_e('Remove', 'modern-events-calendar-lite'); ?></button>
                         <input class="mec-image-picker-input" type="hidden" name="<?php echo esc_attr($prefix); ?>[icons][<?php echo esc_attr($key); ?>]" value="<?php echo $current; ?>" />
-                    </div>
-                    <div class="mec-image-picker-preview-wrapper <?php echo $current ? '' : 'w-hidden'; ?>">
-                        <div class="mec-image-picker-preview"><img src="<?php echo esc_url_raw($current); ?>" alt="<?php echo esc_attr($icon['name']); ?>"></div>
                     </div>
                 </div>
                 <?php endforeach; ?>

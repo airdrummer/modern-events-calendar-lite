@@ -24,12 +24,11 @@ else
     $setup_action = esc_html__('Open WordPress Connectors', 'modern-events-calendar-lite');
 }
 ?>
-<section class="mec-ai-setup-compact" role="status">
-    <span class="mec-ai-setup-mark" aria-hidden="true"><i class="mec-sl-info"></i></span>
-    <div class="mec-ai-setup-text">
-        <strong><?php echo esc_html($setup_title); ?></strong>
-        <p><?php echo esc_html($setup_text); ?></p>
-        <small><i class="mec-sl-shield" aria-hidden="true"></i><?php esc_html_e('MEC uses the AI configuration managed by WordPress. It never asks for an API key.', 'modern-events-calendar-lite'); ?></small>
+<section class="banner warn mec-ai-setup-compact" role="status">
+    <div class="bt">
+        <b><?php echo esc_html($setup_title); ?></b>
+        <span><?php echo esc_html($setup_text); ?></span>
+        <span class="mec-ai-setup-note"><?php esc_html_e('MEC uses the AI configuration managed by WordPress. It never asks for an API key.', 'modern-events-calendar-lite'); ?></span>
     </div>
-    <a class="button button-primary mec-ai-submit" href="<?php echo esc_url($setup_url); ?>"><?php echo esc_html($setup_action); ?> <i class="mec-sl-arrow-right" aria-hidden="true"></i></a>
+    <div class="acts"><a class="btn btn-pri" href="<?php echo esc_url($setup_url); ?>"><?php echo esc_html($setup_action); ?></a></div>
 </section>

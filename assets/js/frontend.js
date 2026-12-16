@@ -5059,37 +5059,32 @@ jQuery(window).on('load', function () {
 
 // MEC COUNTDOWN MODULE
 (function ($) {
-    $.fn.mecCountDown = function (options, callBack) 
-	{
+    $.fn.mecCountDown = function (options, callBack) {
         // Default Options
-        var settings = $.extend(
-		{
+        var settings = $.extend({
             // These are the defaults.
             date: null,
-            format: null,
-            interval: 1000
+            format: null
         }, options);
 
         var callback = callBack;
         var selector = $(this);
 
         startCountdown();
-        var intervalID = setInterval(startCountdown, settings.interval);
+        var interval = setInterval(startCountdown, 1000);
 
-        function startCountdown() 
-        {
+        function startCountdown() {
             var eventDate = Date.parse(settings.date) / 1000;
             var currentDate = Math.floor($.now() / 1000);
 
-            if (eventDate <= currentDate) 
-			{
+            if (eventDate <= currentDate) {
                 selector.find(".mec-days").text("00");
                 selector.find(".mec-hours").text("00");
                 selector.find(".mec-minutes").text("00");
                 selector.find(".mec-seconds").text("00");
 
                 callback.call(this);
-                clearInterval(intervalID);
+                clearInterval(interval);
                 return;
             }
 
@@ -5104,18 +5099,17 @@ jQuery(window).on('load', function () {
             var minutes = Math.floor(seconds / 60);
             seconds -= minutes * 60;
 
-            selector.find(".mec-timeRefDays").text((days == 1 
-            					? mecdata.day
-            					: mecdata.days));
-            selector.find(".mec-timeRefHours").text((hours == 1
-            					? mecdata.hour
-            					: mecdata.hours));
-			selector.find(".mec-timeRefMinutes").text((minutes == 1
-            					? mecdata.minute
-            					: mecdata.minutes));
-            selector.find(".mec-timeRefSeconds").text((seconds == 1
-								? mecdata.second
-								: mecdata.seconds));
+            if (days == 1) selector.find(".mec-timeRefDays").text(mecdata.day);
+            else selector.find(".mec-timeRefDays").text(mecdata.days);
+
+            if (hours == 1) selector.find(".mec-timeRefHours").text(mecdata.hour);
+            else selector.find(".mec-timeRefHours").text(mecdata.hours);
+
+            if (minutes == 1) selector.find(".mec-timeRefMinutes").text(mecdata.minute);
+            else selector.find(".mec-timeRefMinutes").text(mecdata.minutes);
+
+            if (seconds == 1) selector.find(".mec-timeRefSeconds").text(mecdata.second);
+            else selector.find(".mec-timeRefSeconds").text(mecdata.seconds);
 
             if (settings.format === "on") {
                 days = (String(days).length >= 2) ? days : "0" + days;
@@ -5130,7 +5124,7 @@ jQuery(window).on('load', function () {
                 selector.find(".mec-minutes").text(minutes);
                 selector.find(".mec-seconds").text(seconds);
             } else {
-                clearInterval(intervalID);
+                clearInterval(interval);
             }
         }
     };
@@ -7467,12 +7461,16 @@ function mec_init_event_gallery() {
     jQuery('.mec-event-gallery-wrapper').each(function () {
         let $gallery = jQuery(this);
 
-        $gallery.find(jQuery('.mec-event-gallery-list li')).on('click', function () {
-            let $image = jQuery(this).find(jQuery('img'));
-            let src = $image.data('full-src');
+        $gallery.find('.mec-event-gallery-list li').off('click.mecGallery').on('click.mecGallery', function () {
+            let $image = jQuery(this).find('img');
+            let src = $image.data('full-src') || $image.attr('data-full-src');
             let alt = $image.attr('alt');
 
-            jQuery('.mec-event-gallery-image img')
+            if (!src) {
+                return;
+            }
+
+            $gallery.find('.mec-event-gallery-image img')
                 .fadeTo(200, 0.8)
                 .attr('src', src)
                 .attr('alt', alt)
@@ -7480,6 +7478,17 @@ function mec_init_event_gallery() {
         });
     });
 }
+
+// Re-bind gallery clicks after Elementor (re)renders the widget in editor/preview.
+jQuery(window).on('elementor/frontend/init', function () {
+    if (!window.elementorFrontend || !elementorFrontend.hooks) {
+        return;
+    }
+
+    elementorFrontend.hooks.addAction('frontend/element_ready/event_gallery.default', function () {
+        mec_init_event_gallery();
+    });
+});
 
 function mec_toggle_shortcode_pagination(shortcode_id, method) {
     if (method === 'show') {

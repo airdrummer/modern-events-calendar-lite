@@ -47,6 +47,7 @@ class MEC_feature_webhooks extends MEC_base
         $this->factory->action('init', [$this, 'register_post_type']);
         $this->factory->action('save_post', [$this, 'save_webhook'], 10);
         $this->factory->action('add_meta_boxes', [$this, 'register_meta_boxes'], 1);
+        $this->factory->action('add_meta_boxes_' . $this->PT, [$this, 'tag_mec_metaboxes'], 9999);
 
         // Webhooks
         foreach([
@@ -125,6 +126,15 @@ class MEC_feature_webhooks extends MEC_base
         add_meta_box('mec_webhook_metabox_details', esc_html__('Details', 'modern-events-calendar-lite'), [$this, 'meta_box_details'], $this->PT, 'normal', 'high');
     }
 
+    /**
+     * Gives the webhook metabox the event editor design (see MEC_main::tag_mec_metaboxes)
+     * @author Webnus <info@webnus.net>
+     */
+    public function tag_mec_metaboxes()
+    {
+        $this->main->tag_mec_metaboxes($this->PT);
+    }
+
     public function meta_box_details($post)
     {
         $path = MEC::import('app.features.webhooks.details', true, true);
@@ -160,6 +170,11 @@ class MEC_feature_webhooks extends MEC_base
         update_post_meta($post_id, 'mec_hook', isset($mec['hook']) ? sanitize_text_field($mec['hook']) : '');
         update_post_meta($post_id, 'mec_url', isset($mec['url']) ? sanitize_url($mec['url']) : '');
         update_post_meta($post_id, 'mec_method', isset($mec['method']) ? strtoupper(sanitize_text_field($mec['method'])) : 'POST');
+
+        // Signing secret (HMAC). Generated automatically when left empty.
+        $secret = isset($mec['secret']) ? trim(sanitize_text_field($mec['secret'])) : '';
+        if($secret === '') $secret = wp_generate_password(40, false, false);
+        update_post_meta($post_id, 'mec_secret', $secret);
     }
 
     public function webhook_booking($booking_id, $hook)
@@ -170,20 +185,47 @@ class MEC_feature_webhooks extends MEC_base
         // No Webhooks
         if(!is_array($webhooks) or (is_array($webhooks) and !count($webhooks))) return;
 
+        // Idempotency: the same event repeated back-to-back for a booking is not delivered again.
+        // A real state change (confirmed → rejected → confirmed) still goes through.
+        $booking_id = (int) $booking_id;
+        if(get_post_meta($booking_id, 'mec_webhook_last_event', true) === $hook) return;
+
+        $sequence = (int) get_post_meta($booking_id, 'mec_webhook_sequence', true) + 1;
+        update_post_meta($booking_id, 'mec_webhook_last_event', $hook);
+        update_post_meta($booking_id, 'mec_webhook_sequence', $sequence);
+
         // Booking Data
         $data = $this->booking_data($booking_id);
+
+        // Same payload for every receiver, so it can be signed byte for byte
+        $body = http_build_query($data, '', '&');
 
         // Call Webhooks
         foreach($webhooks as $webhook)
         {
             $method = strtoupper(get_post_meta($webhook->ID, 'mec_method', true));
             $url = get_post_meta($webhook->ID, 'mec_url', true);
+            $secret = (string) get_post_meta($webhook->ID, 'mec_secret', true);
 
             // Prepare Headers
-            $headers = apply_filters('mec_webhooks_headers', [], $webhook, $url);
+            $headers = [
+                'X-MEC-Event' => $hook,
+                'X-MEC-Delivery-Id' => $booking_id.'-'.$hook.'-'.$sequence,
+            ];
+
+            // Signature: HMAC-SHA256 over "{timestamp}.{body}"
+            if($secret !== '')
+            {
+                $timestamp = time();
+                $headers['X-MEC-Timestamp'] = (string) $timestamp;
+                $headers['X-MEC-Signature'] = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+            }
+
+            $headers = apply_filters('mec_webhooks_headers', $headers, $webhook, $url);
 
             if($method === 'GET')
             {
+                // For GET the data travels as the query string, which is what is signed
                 wp_remote_get($url, apply_filters('mec_webhooks_args', [
                     'headers' => $headers,
                     'body' => $data
@@ -193,7 +235,7 @@ class MEC_feature_webhooks extends MEC_base
             {
                 wp_remote_post($url, apply_filters('mec_webhooks_args', [
                     'headers' => $headers,
-                    'body' => $data
+                    'body' => $body
                 ]));
             }
         }

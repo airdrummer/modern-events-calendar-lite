@@ -3480,6 +3480,60 @@ class MEC_main extends MEC_base
     }
 
     /**
+     * Adds the .mec-metabox class to every metabox of a post type that belongs to
+     * MEC or to one of its addons, so the shared editor design applies to them.
+     * WordPress core boxes (Publish, Tags, Featured image, taxonomy boxes...) and
+     * third-party plugins boxes are left untouched.
+     * An addon can opt in/out with the 'mec_is_mec_metabox' filter.
+     * Used by the event editor and the shortcode editor.
+     *
+     * @param string $post_type
+     * @return void
+     * @author Webnus <info@webnus.net>
+     */
+    public function tag_mec_metaboxes($post_type)
+    {
+        global $wp_meta_boxes;
+
+        if (empty($wp_meta_boxes[$post_type]) || !is_array($wp_meta_boxes[$post_type])) return;
+
+        $taxonomy_boxes = [];
+        foreach (get_object_taxonomies($post_type) as $taxonomy)
+        {
+            $taxonomy_boxes[] = $taxonomy . 'div';
+            $taxonomy_boxes[] = 'tagsdiv-' . $taxonomy;
+        }
+
+        foreach ($wp_meta_boxes[$post_type] as $priorities)
+        {
+            if (!is_array($priorities)) continue;
+
+            foreach ($priorities as $boxes)
+            {
+                if (!is_array($boxes)) continue;
+
+                foreach ($boxes as $id => $box)
+                {
+                    if (!$box || in_array($id, $taxonomy_boxes, true)) continue;
+
+                    $callback = $box['callback'] ?? null;
+                    $owner = (is_array($callback) && isset($callback[0])) ? (is_object($callback[0]) ? get_class($callback[0]) : (string) $callback[0]) : '';
+
+                    $is_mec = (stripos((string) $id, 'modern-events-calendar-lite') === 0) || (strpos($owner, 'MEC') === 0);
+                    $is_mec = (bool) apply_filters('mec_is_mec_metabox', $is_mec, $id, $box);
+                    if (!$is_mec) continue;
+
+                    add_filter('postbox_classes_' . $post_type . '_' . $id, function ($classes)
+                    {
+                        $classes[] = 'mec-metabox';
+                        return $classes;
+                    });
+                }
+            }
+        }
+    }
+
+    /**
      * Get id of upcoming events
      * @param int $now
      * @param null $status
@@ -3972,7 +4026,7 @@ class MEC_main extends MEC_base
             $key = sanitize_text_field(get_query_var('verify'));
 
             $db = $this->getDB();
-            $book_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key`='mec_verification_key' AND `meta_value`='$key'", 'loadResult');
+            $book_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key`='mec_verification_key' AND `meta_value`='" . esc_sql($key) . "'", 'loadResult');
 
             if (!$book_id) return false;
 
@@ -4032,7 +4086,7 @@ class MEC_main extends MEC_base
             $sure = isset($_GET['mec-sure']) ? (int) $_GET['mec-sure'] : 0;
 
             $db = $this->getDB();
-            $book_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key`='mec_cancellation_key' AND `meta_value`='$key'", 'loadResult');
+            $book_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key`='mec_cancellation_key' AND `meta_value`='" . esc_sql($key) . "'", 'loadResult');
 
             if (!$book_id) return false;
 
@@ -4997,6 +5051,17 @@ class MEC_main extends MEC_base
                         font-size: 13.5px;
                         font-weight: 600;
                     }
+                    .mec-print-event-title a,
+                    .mec-print-event-meta a
+                    {
+                        color: inherit;
+                        text-decoration: none;
+                    }
+                    .mec-print-event-title a:hover,
+                    .mec-print-event-meta a:hover
+                    {
+                        text-decoration: underline;
+                    }
                     .mec-print-event-title .mec-print-label
                     {
                         font-weight: 400;
@@ -5075,9 +5140,21 @@ class MEC_main extends MEC_base
 
                                 $label = wp_strip_all_tags($SKO->get_label_captions($event));
 
+                                // Keep links so the copied/pasted content stays clickable
+                                $event_url = $this->get_event_date_permalink($event, $event->date['start']['date'] ?? null);
+                                $event_title = apply_filters('mec_occurrence_event_title', $event->data->title, $event);
+
                                 $meta = [];
-                                if (isset($location['name']) and trim($location['name'])) $meta[] = $location['name'];
-                                if (isset($organizer['name']) and trim($organizer['name'])) $meta[] = $organizer['name'];
+                                foreach ([$location, $organizer] as $entity)
+                                {
+                                    if (!isset($entity['name']) or !trim($entity['name'])) continue;
+
+                                    $entity_html = esc_html($entity['name']);
+                                    $entity_url = isset($entity['url']) ? trim($entity['url']) : '';
+                                    if ($entity_url) $entity_html = '<a href="' . esc_url($entity_url) . '">' . $entity_html . '</a>';
+
+                                    $meta[] = $entity_html;
+                                }
                                 ?>
                                 <div class="mec-print-event">
                                     <span class="mec-print-time">
@@ -5088,10 +5165,10 @@ class MEC_main extends MEC_base
                                     </span>
                                     <div>
                                         <p class="mec-print-event-title">
-                                            <?php echo esc_html(apply_filters('mec_occurrence_event_title', $event->data->title, $event)); ?><?php if ($label): ?> <span class="mec-print-label"><?php echo esc_html($label); ?></span><?php endif; ?>
+                                            <?php if ($event_url): ?><a href="<?php echo esc_url($event_url); ?>"><?php echo esc_html($event_title); ?></a><?php else: echo esc_html($event_title); endif; ?><?php if ($label): ?> <span class="mec-print-label"><?php echo esc_html($label); ?></span><?php endif; ?>
                                         </p>
                                         <?php if (count($meta)): ?>
-                                        <p class="mec-print-event-meta"><?php echo esc_html(implode(' · ', $meta)); ?></p>
+                                        <p class="mec-print-event-meta"><?php echo implode(' · ', $meta); // Already escaped above ?></p>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -5187,6 +5264,9 @@ class MEC_main extends MEC_base
             $key = sanitize_text_field($_GET['key']);
 
             if ($key != md5($book_id)) wp_die(__('Request is not valid.', 'modern-events-calendar-lite'), esc_html__('iCal export stopped!', 'modern-events-calendar-lite'), ['back_link' => true]);
+
+            // The key above is guessable, so it must not open unpublished or protected events
+            if ((get_post_status((int) $id) !== 'publish' || post_password_required((int) $id)) && !current_user_can('read_post', (int) $id)) wp_die(__('Request is not valid.', 'modern-events-calendar-lite'), esc_html__('iCal export stopped!', 'modern-events-calendar-lite'), ['back_link' => true]);
 
             $occurrence = isset($_GET['occurrence']) ? sanitize_text_field($_GET['occurrence']) : '';
 
@@ -5327,8 +5407,8 @@ class MEC_main extends MEC_base
         $event_content = str_replace("\n", "\\n", $event_content);
         $event_content = preg_replace('/(<script[^>]*>.+?<\/script>|<style[^>]*>.+?<\/style>)/s', '', $event_content);
 
-        $ical .= "CREATED:" . gmdate('Ymd\\THis\\Z', $stamp) . $crlf;
-        $ical .= "LAST-MODIFIED:" . gmdate('Ymd\\THis\\Z', $modified) . $crlf;
+        $ical .= "CREATED:" . date('Ymd', $stamp) . $crlf;
+        $ical .= "LAST-MODIFIED:" . date('Ymd', $modified) . $crlf;
         $ical .= "PRIORITY:5" . $crlf;
         $ical .= "SEQUENCE:" . $sequence . $crlf;
         $ical .= "TRANSP:OPAQUE" . $crlf;
@@ -5424,8 +5504,8 @@ class MEC_main extends MEC_base
         $event_content = str_replace("\n", "\\n", $event_content);
         $event_content = preg_replace('/(<script[^>]*>.+?<\/script>|<style[^>]*>.+?<\/style>)/s', '', $event_content);
 
-        $ical .= "CREATED:" . gmdate('Ymd\\THis\\Z', $stamp) . $crlf;
-        $ical .= "LAST-MODIFIED:" . gmdate('Ymd\\THis\\Z', $modified) . $crlf;
+        $ical .= "CREATED:" . date('Ymd', $stamp) . $crlf;
+        $ical .= "LAST-MODIFIED:" . date('Ymd', $modified) . $crlf;
         $ical .= "PRIORITY:5" . $crlf;
         $ical .= "SEQUENCE:" . $sequence . $crlf;
         $ical .= "TRANSP:OPAQUE" . $crlf;
@@ -5517,8 +5597,8 @@ class MEC_main extends MEC_base
         $ical .= "DTSTART:" . gmdate($time_format, ($start_time - $gmt_offset_seconds)) . $crlf;
         $ical .= "DTEND:" . gmdate($time_format, ($end_time - $gmt_offset_seconds)) . $crlf;
         $ical .= "DTSTAMP:" . gmdate($time_format, ($stamp - $gmt_offset_seconds)) . $crlf;
-        $ical .= "CREATED:" . gmdate('Ymd\\THis\\Z', $stamp) . $crlf;
-        $ical .= "LAST-MODIFIED:" . gmdate('Ymd\\THis\\Z', $modified) . $crlf;
+        $ical .= "CREATED:" . date('Ymd', $stamp) . $crlf;
+        $ical .= "LAST-MODIFIED:" . date('Ymd', $modified) . $crlf;
         $ical .= "PRIORITY:5" . $crlf;
         $ical .= "SEQUENCE:" . $sequence . $crlf;
         $ical .= "TRANSP:OPAQUE" . $crlf;
@@ -7970,14 +8050,19 @@ class MEC_main extends MEC_base
      */
     public function create_mec_tables()
     {
-        // MEC Events table already exists
-        if ($this->table_exists('mec_events') and $this->table_exists('mec_dates') and $this->table_exists('mec_occurrences') and $this->table_exists('mec_users') and $this->table_exists('mec_bookings') and $this->table_exists('mec_booking_attendees')) return true;
+        // All MEC tables already exist
+        if (!count($this->get_missing_mec_tables())) return true;
 
         // MEC File library
         $file = $this->getFile();
 
         // MEC DB library
         $db = $this->getDB();
+
+        // WordPress DB object, it doesn't throw on failed queries
+        $wpdb = $db->get_DBO();
+
+        $errors = [];
 
         // Run Queries
         $query_file = MEC_ABSPATH . 'assets' . DS . 'sql' . DS . 'tables.sql';
@@ -7993,17 +8078,36 @@ class MEC_main extends MEC_base
 
                 $sql .= ';';
 
-                try
-                {
-                    $db->q($sql);
-                }
-                catch (Exception $e)
-                {
-                }
+                $db->q($sql);
+                if ($wpdb->last_error) $errors[] = $wpdb->last_error;
             }
         }
 
-        return true;
+        $this->mec_tables_errors = $errors;
+
+        return !count($this->get_missing_mec_tables());
+    }
+
+    /**
+     * Errors of the last create_mec_tables run
+     * @var array
+     */
+    public $mec_tables_errors = [];
+
+    /**
+     * Returns the MEC tables that don't exist in the database
+     * @return array
+     * @author Webnus <info@webnus.net>
+     */
+    public function get_missing_mec_tables()
+    {
+        $missing = [];
+        foreach (['mec_events', 'mec_dates', 'mec_occurrences', 'mec_users', 'mec_bookings', 'mec_booking_attendees'] as $table)
+        {
+            if (!$this->table_exists($table)) $missing[] = $table;
+        }
+
+        return $missing;
     }
 
     /**
@@ -8120,6 +8224,11 @@ class MEC_main extends MEC_base
         update_post_meta($post_id, 'mec_dont_show_map', 0);
         update_post_meta($post_id, 'mec_organizer_id', ($event['organizer_id'] ?? 1));
 
+        return $this->save_event_schedule($event, $post_id);
+    }
+
+    public function save_event_schedule($event, $post_id)
+    {
         $start_time_hour = ($event['start_time_hour'] ?? 8);
         $start_time_minutes = ($event['start_time_minutes'] ?? 0);
         $start_time_ampm = ($event['start_time_ampm'] ?? 'AM');
@@ -8276,6 +8385,10 @@ class MEC_main extends MEC_base
         }
 
         if (isset($event['meta']) and is_array($event['meta'])) foreach ($event['meta'] as $key => $value) update_post_meta($post_id, $key, $value);
+
+        $cache = $this->getCache();
+        foreach (['meta-' . $post_id . '-0', 'meta-' . $post_id . '-1', 'mec-events-data-' . $post_id] as $key) $cache->delete($key);
+        wp_cache_delete($post_id, 'mec-events-data');
 
         // Update Schedule
         $schedule = $this->getSchedule();
@@ -9365,6 +9478,10 @@ class MEC_main extends MEC_base
         foreach ($records as $record)
         {
             $post = get_post($record->booking_id);
+
+            // Orphan record: the booking post was deleted outside of MEC
+            if (!($post instanceof WP_Post)) continue;
+
             $post->mec_timestamp = $record->timestamp;
             $post->mec_booking_record_id = $record->id;
 
@@ -9451,6 +9568,10 @@ class MEC_main extends MEC_base
         foreach ($records as $record)
         {
             $post = get_post($record->booking_id);
+
+            // Orphan record: the booking post was deleted outside of MEC
+            if (!($post instanceof WP_Post)) continue;
+
             $post->mec_timestamp = $record->timestamp;
 
             $results[] = $post;
@@ -11650,32 +11771,27 @@ class MEC_main extends MEC_base
     {
         if (!is_object($event)) return '';
 
-        $event_id = $event->requested_id  // Requested Event in Multilingual Websites
-                    ?? $event->ID;
+        $event_id = $event->ID;
+        if (isset($event->requested_id)) $event_id = $event->requested_id; // Requested Event in Multilingual Websites
 
-        $start_timestamp = $event->data->time['start_timestamp'] 
-                           ??  ( $event->date['start']['timestamp'] 
-                                 ?? strtotime($event->date['start']['date']));
+        $start_timestamp = (isset($event->data->time['start_timestamp']) ? $event->data->time['start_timestamp'] : (isset($event->date['start']['timestamp']) ? $event->date['start']['timestamp'] : strtotime($event->date['start']['date'])));
+
         // All Params
         $params = MEC_feature_occurrences::param($event_id, $start_timestamp, '*');
 
-        $event_status = $params['event_status'] 
-                        ?? ($event->data->meta['mec_event_status'] 
-                            ?? 'EventScheduled');
-        if ( $event_status ==  'EventScheduled' )
-            return '';
+        $event_status = (isset($event->data->meta['mec_event_status']) and trim($event->data->meta['mec_event_status'])) ? $event->data->meta['mec_event_status'] : 'EventScheduled';
+        $event_status = (isset($params['event_status']) and trim($params['event_status']) != '') ? $params['event_status'] : $event_status;
 
-        $output = '<div class="mec-cancellation-reason"><span>'
-                    . $event_status;
-        if ( $display_reason && $event_status == 'EventCancelled')
+        $reason = get_post_meta($event_id, 'mec_cancelled_reason', true);
+        $reason = (isset($params['cancelled_reason']) and trim($params['cancelled_reason']) != '') ? $params['cancelled_reason'] : $reason;
+
+        $output = '';
+        if (isset($event_status) and $event_status == 'EventCancelled' && $display_reason != false and isset($reason) and !empty($reason))
         {
-            $reason = $params['cancelled_reason'] 
-                        ?? get_post_meta($event_id, 'mec_cancelled_reason', true);
-            if ( $reason)
-                $output .= MEC_kses::element(' due to ' . $reason);
+            $output = '<div class="mec-cancellation-reason"><span>' . MEC_kses::element($reason) . '</span></div>';
         }
-        return str_replace('Event', '', $output )
-                . '</span></div>';
+
+        return $output;
     }
 
     public function standardize_format($date = '', $format = 'Y-m-d')
@@ -11704,6 +11820,11 @@ class MEC_main extends MEC_base
         $minutes_key = $args['minutes_key'] ?? 'minutes';
         $ampm_key = $args['ampm_key'] ?? 'ampm';
 
+        // Saved times can be an empty string (e.g. a ticket saved without
+        // times). PHP 8 throws on arithmetic with it, so compute with 0.
+        $is_blank = is_string($time_hour) && !is_numeric($time_hour);
+        if ($is_blank) $time_hour = 0;
+
         // Combobox time mode (audit R3). A typeable text field; JS filters a
         // dropdown of every 5-minute slot (288 options) as the user types.
         // The hidden [hour][minutes][ampm] fields hold the submitted value, so
@@ -11728,7 +11849,7 @@ class MEC_main extends MEC_base
             {
                 $h24 = $time_hour;
                 if ($time_ampm == 'PM' and $time_hour != 12) $h24 += 12;
-                if ($time_ampm == 'AM' and $time_hour == 12) $h24 += 12;
+                if ($time_ampm == 'AM' and $time_hour == 12) $h24 = 0;
                 $submit_hour = $h24;
                 $submit_ampm = null;
             }
@@ -11749,6 +11870,9 @@ class MEC_main extends MEC_base
                 $h12cur = $h24 % 12; if ($h12cur === 0) $h12cur = 12;
                 $current_label = sprintf('%02d:%02d %s', $h12cur, $time_minutes, ($h24 < 12 ? 'AM' : 'PM'));
             }
+
+            // No saved time: keep the field and its submitted value empty.
+            if ($is_blank) $current_label = $submit_hour = $time_minutes = '';
             ?>
             <span class="mec-time-combo-wrap">
                 <input type="text" class="mec-time-combo" id="<?php echo esc_attr($time_id); ?>"
@@ -11769,7 +11893,7 @@ class MEC_main extends MEC_base
         if ($method == 24)
         {
             if ($time_ampm == 'PM' and $time_hour != 12) $time_hour += 12;
-            if ($time_ampm == 'AM' and $time_hour == 12) $time_hour += 12;
+            if ($time_ampm == 'AM' and $time_hour == 12) $time_hour = 0;
             ?>
             <select name="<?php echo esc_attr($name); ?>[<?php echo esc_attr($hour_key); ?>]"
                     <?php if (trim($id_key)): ?>id="mec_<?php echo esc_attr($id_key); ?>hour" <?php endif; ?>
@@ -12145,6 +12269,9 @@ class MEC_main extends MEC_base
 
     public function wizard_import_dummy_events()
     {
+        $nonce = isset($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '';
+        if (!current_user_can(apply_filters('mec_menu_cap', 'edit_pages', 'wizard')) || !wp_verify_nonce($nonce, 'mec_options_wizard')) wp_send_json_error(null, 403);
+
         if (apply_filters('mec_activation_import_events', true))
         {
             // Create Default Events
@@ -12163,6 +12290,9 @@ class MEC_main extends MEC_base
 
     public function wizard_import_dummy_shortcodes()
     {
+        $nonce = isset($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '';
+        if (!current_user_can(apply_filters('mec_menu_cap', 'edit_pages', 'wizard')) || !wp_verify_nonce($nonce, 'mec_options_wizard')) wp_send_json_error(null, 403);
+
         if (apply_filters('mec_activation_import_shortcodes', true))
         {
             // Search Form Options
@@ -12218,7 +12348,8 @@ class MEC_main extends MEC_base
         if (!wp_verify_nonce($wpnonce, 'mec_options_wizard')) $this->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
         // Current User is not Permitted
-        if (!current_user_can('mec_settings') and !current_user_can('administrator') and !current_user_can('edit_pages')) $this->response(['success' => 0, 'code' => 'ADMIN_ONLY']);
+        // This writes any section of mec_options (payment gateways included), so it needs the same access as the settings screens
+        if (!current_user_can('mec_settings') and !current_user_can('administrator')) $this->response(['success' => 0, 'code' => 'ADMIN_ONLY']);
 
         $mec = isset($_REQUEST['mec']) ? $this->sanitize_deep_array($_REQUEST['mec']) : [];
 
@@ -12838,9 +12969,9 @@ class MEC_main extends MEC_base
         $tickets = get_post_meta($event_id, 'mec_tickets', true);
 
         $html = '<div class="w-clearfix mec-attendees-head">
-            ' . ($checkbox ? '<div class="w-col-xs-1">
+            ' . ($checkbox ? '<div class="w-col-xs-1 check">
                 <span>
-                    <input type="checkbox" id="mec-send-email-check-all" onchange="mec_send_email_check_all(this);">
+                    <input type="checkbox" id="mec-send-email-check-all" aria-label="' . esc_attr__('Select all attendees', 'modern-events-calendar-lite') . '" onchange="mec_send_email_check_all(this);">
                 </span>
             </div>' : '')
             . '
@@ -12856,7 +12987,7 @@ class MEC_main extends MEC_base
             <div class="w-col-xs-1 seats">
                 <span>' . esc_html__('Seats', 'modern-events-calendar-lite') . '</span>
             </div>
-            <div class="w-col-xs-' . ($checkbox ? 1 : 2) . '">
+            <div class="w-col-xs-' . ($checkbox ? 1 : 2) . ' variations">
                 <span>' . esc_html__('Variations', 'modern-events-calendar-lite') . '</span>
             </div>';
 
@@ -12882,14 +13013,14 @@ class MEC_main extends MEC_base
             }
 
             $html .= '<div class="w-clearfix mec-attendees-content">';
-            if ($checkbox) $html .= '<div class="w-col-xs-1"><input type="checkbox" data-attendee-id="' . esc_attr($mec_attendee_id) . '" data-book_attendee_key="' . $attendee['book_id'] . '-' . $attendee['key'] . '" onchange="mec_send_email_check(this);" /><span class="mec-util-hidden mec-send-email-attendee-info">' . esc_html($attendee['name'] . ':.:' . $attendee['email']) . ',</span></div>';
+            if ($checkbox) $html .= '<div class="w-col-xs-1 check"><input type="checkbox" aria-label="' . esc_attr(sprintf(__('Select %s', 'modern-events-calendar-lite'), $attendee['name'] ?? '')) . '" data-attendee-id="' . esc_attr($mec_attendee_id) . '" data-book_attendee_key="' . $attendee['book_id'] . '-' . $attendee['key'] . '" onchange="mec_send_email_check(this);" /><span class="mec-util-hidden mec-send-email-attendee-info">' . esc_html($attendee['name'] . ':.:' . $attendee['email']) . ',</span></div>';
             $attendee_name = isset($attendee['name']) ? esc_html($attendee['name']) : '';
             $html .= '<div class="w-col-xs-3 name">' . get_avatar($attendee['email']) . $attendee_name . '</div>';
             $html .= '<div class="w-col-xs-2 email">' . esc_html($attendee['email']) . '</div>';
-            $html .= '<div class="w-col-xs-3 ticket">' . ((isset($attendee['id']) and isset($tickets[$attendee['id']]['name'])) ? $tickets[$attendee['id']]['name'] : esc_html__('Unknown', 'modern-events-calendar-lite')) . '</div>';
+            $html .= '<div class="w-col-xs-3 ticket">' . ((isset($attendee['id']) and isset($tickets[$attendee['id']]['name'])) ? esc_html($tickets[$attendee['id']]['name']) : esc_html__('Unknown', 'modern-events-calendar-lite')) . '</div>';
             $html .= '<div class="w-col-xs-1 seats">' . esc_html(isset($attendee['seats']) && (int) $attendee['seats'] > 0 ? (int) $attendee['seats'] : 1) . '</div>';
 
-            $variations = '<div class="w-col-xs-' . ($checkbox ? 1 : 2) . '">';
+            $variations = '<div class="w-col-xs-' . ($checkbox ? 1 : 2) . ' variations">';
             if (isset($attendee['variations']) and is_array($attendee['variations']) and count($attendee['variations']))
             {
                 $ticket_variations = $this->ticket_variations($event_id, $attendee['id']);
@@ -12972,6 +13103,43 @@ class MEC_main extends MEC_base
         return $dates;
     }
 
+    /**
+     * Can the current user manage this event and its bookings?
+     * Allowed: users who can edit the event, its author, and its linked organizer (User Dashboard).
+     *
+     * @param int $event_id
+     * @return bool
+     */
+    public function user_can_manage_event($event_id)
+    {
+        $event_id = (int) $event_id;
+        if ($event_id <= 0 || !is_user_logged_in() || get_post_type($event_id) !== $this->get_main_post_type()) return false;
+
+        $can = current_user_can('edit_post', $this->get_original_event($event_id)) || (int) get_post_field('post_author', $event_id) === get_current_user_id();
+
+        $dashboard = '\\MEC_User_Dashboard\\Core\\shortcodeFunction\\MecUserDashboard';
+        if (!$can && is_callable([$dashboard, 'user_can_manage_event_submission'])) $can = (bool) $dashboard::user_can_manage_event_submission($event_id);
+
+        return (bool) apply_filters('mec_user_can_manage_event', $can, $event_id);
+    }
+
+    /**
+     * Stop spreadsheet applications from running user input as a formula
+     *
+     * @param array $row
+     * @return array
+     */
+    public function csv_safe_row($row)
+    {
+        foreach ((array) $row as $key => $value)
+        {
+            // Signed numbers and phone numbers are left untouched
+            if (is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) && !preg_match('/^[+\-][\d\s().,\-]*$/', $value)) $row[$key] = "'" . $value;
+        }
+
+        return $row;
+    }
+
     public function generate_download_csv($rows, $filename)
     {
         header('Content-Type: text/csv; charset=utf-8');
@@ -12984,7 +13152,7 @@ class MEC_main extends MEC_base
 
         foreach ($rows as $row)
         {
-            fputcsv($output, $row, $delimiter);
+            fputcsv($output, $this->csv_safe_row($row), $delimiter);
         }
     }
 
@@ -12992,25 +13160,43 @@ class MEC_main extends MEC_base
     {
         include_once MEC_ABSPATH . 'app' . DS . 'api' . DS . 'XLSX' . DS . 'xlsxwriter.class.php';
 
-        $writer = new MEC_XLSXWriter();
-        $writer->writeSheet($rows);
-        $writer->writeToFile($filename);
+        $temp_file = @tempnam(get_temp_dir(), 'mec-xlsx-');
+        $sent = false;
 
-        // Download
-        if (file_exists($filename))
+        try
         {
-            header('Content-Description: File Transfer');
-            header('Content-Type: application/octet-stream');
-            header('Content-Disposition: attachment; filename="' . basename($filename) . '"');
-            header('Expires: 0');
-            header('Cache-Control: must-revalidate');
-            header('Pragma: public');
-            header('Content-Length: ' . filesize($filename));
+            if ($temp_file !== false)
+            {
+                $writer = new MEC_XLSXWriter();
+                $writer->writeSheet($rows);
+                @$writer->writeToFile($temp_file);
+                clearstatcache(true, $temp_file);
 
-            readfile($filename);
-            unlink($filename);
-            exit;
+                if (is_readable($temp_file) && ($size = filesize($temp_file)))
+                {
+                    header('Content-Description: File Transfer');
+                    header('Content-Type: application/octet-stream');
+                    header('Content-Disposition: attachment; filename="' . basename($filename) . '"');
+                    header('Expires: 0');
+                    header('Cache-Control: must-revalidate');
+                    header('Pragma: public');
+                    header('Content-Length: ' . $size);
+
+                    $sent = readfile($temp_file) !== false;
+                }
+            }
         }
+        catch (Throwable $e)
+        {
+            $sent = false;
+        }
+        finally
+        {
+            if ($temp_file !== false && is_file($temp_file)) unlink($temp_file);
+        }
+
+        if (!$sent) wp_die(esc_html__('The Excel export could not be created. Please try again or use CSV export.', 'modern-events-calendar-lite'), '', ['response' => 500]);
+        exit;
     }
 
     /**

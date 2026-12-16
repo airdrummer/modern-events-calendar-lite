@@ -40,7 +40,17 @@ class Collector
         7 => 'stripe_connect',
         8 => 'bank_transfer',
         9 => 'paypal_standard',
+        // WooCommerce cart checkout (Transaction.php). Its bookings were
+        // counted as 'add_to_woocommerce_cart' but it never appeared as an
+        // enabled gateway (F1 plan, B7).
+        1995 => 'add_to_woocommerce_cart',
     );
+
+    /**
+     * Option: unix time of the latest wp-admin visit by a content editor
+     * (written by Snapshot::record_admin_activity()).
+     */
+    const ADMIN_ACTIVITY_OPTION = 'mec_posthog_last_admin_activity';
 
     /**
      * On/off setting keys we report, grouped only for readability.
@@ -219,35 +229,220 @@ class Collector
      */
     public function behavior()
     {
-        return array(
-            'bookings_30d'     => $this->count_confirmed_bookings_30d(),
-            'events_published' => $this->count_published_events(),
-            'fes_events'       => $this->count_fes_events(),
-            'gateway_txns'     => $this->gateway_transactions(),
-        );
+        $events_published = $this->count_published_events();
+        $gateway_bookings = $this->gateway_transactions();
+
+        // Real usage, not configuration (F1 plan, B4): how many published
+        // events actually use a feature, as a count bucket and as a share of
+        // all published events.
+        $usage = array();
+        foreach (array(
+            'organizer' => $this->count_events_with_organizer(),
+            'speakers'  => $this->count_events_in_taxonomy('mec_speaker'),
+            'tickets'   => $this->count_events_with_tickets(),
+            'recurring' => $this->count_recurring_events(),
+        ) as $name => $count)
+        {
+            $usage['events_with_' . $name . '_bucket'] = Util::bucket($count);
+            $usage['events_with_' . $name . '_share']  = Util::share_bucket($count, $events_published);
+        }
+
+        return array_merge(array(
+            'bookings_30d'             => $this->count_confirmed_bookings(true),
+            // B8: paid vs free, and the all-time total (raw site totals).
+            'bookings_30d_paid'        => $this->count_confirmed_bookings(true, true),
+            'bookings_total_confirmed' => $this->count_confirmed_bookings(false),
+            'events_published'         => $events_published,
+            'fes_events'               => $this->count_fes_events(),
+            // B7: same all-time per-gateway counts under an accurate name.
+            // 'gateway_txns' is kept for one release so existing dashboards
+            // and queries keep working; remove it afterwards.
+            'gateway_bookings_all_time' => $gateway_bookings,
+            'gateway_txns'             => $gateway_bookings,
+            // B3 / B6: is the site alive?
+            'upcoming_events_bucket'          => $this->upcoming_events_bucket(),
+            'last_event_created_days_bucket'  => $this->last_event_created_days_bucket(),
+            'last_admin_activity_days_bucket' => $this->last_admin_activity_days_bucket(),
+        ), $usage);
     }
 
     /**
-     * Confirmed bookings created in the last 30 days.
+     * Confirmed bookings.
      *
+     * "Paid" uses the same definition as mec_booking_completed's
+     * payment_status = 'paid': a price above zero AND an online gateway.
+     * Pay Locally bookings (and bookings without a gateway, which MEC treats
+     * as Pay Locally) are offline money not yet received, so they are not
+     * counted as paid.
+     *
+     * @param bool $last_30_days Only bookings created in the last 30 days.
+     * @param bool $paid_only    Only paid bookings (see above).
      * @return int
      */
-    protected function count_confirmed_bookings_30d()
+    protected function count_confirmed_bookings($last_30_days, $paid_only = false)
     {
         $main = $this->main();
         if (!$main) return 0;
 
-        $q = new \WP_Query(array(
+        $meta_query = array(array('key' => 'mec_confirmed', 'value' => 1, 'compare' => '='));
+        if ($paid_only)
+        {
+            $meta_query[] = array('key' => 'mec_price', 'value' => 0, 'compare' => '>', 'type' => 'DECIMAL(20,4)');
+            $meta_query[] = array('key' => 'mec_gateway', 'value' => array('MEC_gateway_pay_locally', ''), 'compare' => 'NOT IN');
+        }
+
+        $args = array(
             'post_type'        => $main->get_book_post_type(),
             'post_status'      => array('publish', 'future', 'pending', 'private'),
             'posts_per_page'   => 1,
             'fields'           => 'ids',
             'no_found_rows'    => false,
-            'date_query'       => array(array('after' => '30 days ago')),
-            'meta_query'       => array(array('key' => 'mec_confirmed', 'value' => 1, 'compare' => '=')),
-        ));
+            'meta_query'       => $meta_query,
+        );
+        if ($last_30_days) $args['date_query'] = array(array('after' => '30 days ago'));
+
+        $q = new \WP_Query($args);
 
         return (int) $q->found_posts;
+    }
+
+    /**
+     * Published events that have a real organizer. MEC stores organizer id
+     * 1 as "no organizer", so only ids above 1 count.
+     *
+     * @return int
+     */
+    protected function count_events_with_organizer()
+    {
+        return $this->count_events_with_meta('mec_organizer_id', 'CAST(m.meta_value AS UNSIGNED) > 1');
+    }
+
+    /**
+     * Published events with at least one ticket defined.
+     *
+     * @return int
+     */
+    protected function count_events_with_tickets()
+    {
+        return $this->count_events_with_meta('mec_tickets', "m.meta_value NOT IN ('', 'a:0:{}')");
+    }
+
+    /**
+     * Published recurring events.
+     *
+     * @return int
+     */
+    protected function count_recurring_events()
+    {
+        return $this->count_events_with_meta('mec_repeat_status', "m.meta_value = '1'");
+    }
+
+    /**
+     * Published events whose meta $key matches a fixed SQL condition on
+     * m.meta_value. $condition is always a literal from this class.
+     *
+     * @param string $key
+     * @param string $condition
+     * @return int
+     */
+    protected function count_events_with_meta($key, $condition)
+    {
+        global $wpdb;
+        $main = $this->main();
+        if (!$main) return 0;
+
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s
+             WHERE p.post_type = %s AND p.post_status = 'publish' AND {$condition}",
+            $key,
+            $main->get_main_post_type()
+        ));
+    }
+
+    /**
+     * Published events with at least one term of $taxonomy.
+     *
+     * @param string $taxonomy
+     * @return int
+     */
+    protected function count_events_in_taxonomy($taxonomy)
+    {
+        global $wpdb;
+        $main = $this->main();
+        if (!$main) return 0;
+
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = %s
+             WHERE p.post_type = %s AND p.post_status = 'publish'",
+            $taxonomy,
+            $main->get_main_post_type()
+        ));
+    }
+
+    /**
+     * How many published events still have an occurrence in the future
+     * (from MEC's dates table). Null when the table cannot be read.
+     *
+     * @return string|null
+     */
+    protected function upcoming_events_bucket()
+    {
+        global $wpdb;
+        $main = $this->main();
+        if (!$main) return null;
+
+        $suppress = $wpdb->suppress_errors(true);
+        $count = $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(DISTINCT d.post_id) FROM {$wpdb->prefix}mec_dates d
+             INNER JOIN {$wpdb->posts} p ON p.ID = d.post_id
+             WHERE d.tstart >= %d AND p.post_type = %s AND p.post_status = 'publish'",
+            time(),
+            $main->get_main_post_type()
+        ));
+        $wpdb->suppress_errors($suppress);
+
+        return ($count === null) ? null : Util::bucket((int) $count);
+    }
+
+    /**
+     * Days since the newest published event was created. Null when there
+     * are no published events.
+     *
+     * @return string|null
+     */
+    protected function last_event_created_days_bucket()
+    {
+        global $wpdb;
+        $main = $this->main();
+        if (!$main) return null;
+
+        $latest = $wpdb->get_var($wpdb->prepare(
+            "SELECT MAX(post_date_gmt) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_date_gmt > '1970-01-02'",
+            $main->get_main_post_type()
+        ));
+        if (!$latest) return null;
+
+        $ts = strtotime($latest . ' UTC');
+        if (!$ts) return null;
+
+        return Util::days_bucket((time() - $ts) / DAY_IN_SECONDS);
+    }
+
+    /**
+     * Days since someone last worked in wp-admin. Null until the first visit
+     * after this version is installed.
+     *
+     * @return string|null
+     */
+    protected function last_admin_activity_days_bucket()
+    {
+        $last = (int) get_option(self::ADMIN_ACTIVITY_OPTION, 0);
+        if (!$last) return null;
+
+        return Util::days_bucket((time() - $last) / DAY_IN_SECONDS);
     }
 
     /**

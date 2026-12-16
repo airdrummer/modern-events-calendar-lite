@@ -62,6 +62,12 @@ function mec_fes_upload_location_thumbnail() {
         // Enable Button
         $button.prop('disabled', false);
 
+        if (!data.success) {
+            jQuery("#mec_fes_location_thumbnail_file").val("");
+            alert(jQuery("<textarea>").html(data.message).text());
+            return;
+        }
+
         jQuery("#mec_fes_location_thumbnail").val(data.data.url);
         jQuery("#mec_fes_location_thumbnail_file").val("");
         jQuery("#mec_fes_location_thumbnail_img").html("<img src=\"" + data.data.url + "\" />");
@@ -95,6 +101,12 @@ function mec_fes_upload_organizer_thumbnail() {
     .done(function (data) {
         // Enable Button
         $button.prop('disabled', false);
+
+        if (!data.success) {
+            jQuery("#mec_fes_organizer_thumbnail_file").val("");
+            alert(jQuery("<textarea>").html(data.message).text());
+            return;
+        }
 
         jQuery("#mec_fes_organizer_thumbnail").val(data.data.url);
         jQuery("#mec_fes_organizer_thumbnail_file").val("");
@@ -130,6 +142,12 @@ function mec_fes_upload_sponsor_thumbnail() {
         // Enable Button
         $button.prop('disabled', false);
 
+        if (!data.success) {
+            jQuery("#mec_fes_sponsor_thumbnail_file").val("");
+            alert(jQuery("<textarea>").html(data.message).text());
+            return;
+        }
+
         jQuery("#mec_fes_sponsor_thumbnail").val(data.data.url);
         jQuery("#mec_fes_sponsor_thumbnail_file").val("");
         jQuery("#mec_fes_sponsor_thumbnail_img").html("<img src=\"" + data.data.url + "\" />");
@@ -163,6 +181,12 @@ function mec_fes_upload_speaker_thumbnail() {
     .done(function (data) {
         // Enable Button
         $button.prop('disabled', false);
+
+        if (!data.success) {
+            jQuery("#mec_fes_speaker_thumbnail_file").val("");
+            alert(jQuery("<textarea>").html(data.message).text());
+            return;
+        }
 
         jQuery("#mec_fes_speaker_thumbnail").val(data.data.url);
         jQuery("#mec_fes_speaker_thumbnail_file").val("");
@@ -218,6 +242,8 @@ function mec_fes_form_submit()
     if (mec_fes_form_ajax) mec_fes_form_ajax.abort();
 
     if (typeof mecPlaceAutocompleteSync === "function") mecPlaceAutocompleteSync($form[0]);
+    const $postId = $form.find(".mec-fes-post-id");
+    const isNewEvent = $postId.val() === "-1";
     var data = $form.serialize();
     mec_fes_form_ajax = $.ajax({
         type: "POST",
@@ -235,8 +261,13 @@ function mec_fes_form_submit()
                 // Show the message
                 $("#mec_fes_form_message").removeClass("mec-error").removeClass("mec-success").addClass("mec-success").html(response.message).css("display", "inline-block");
 
-                // Set the event id
-                $(".mec-fes-post-id").val(response.data.post_id);
+                if (isNewEvent && response.data.redirect_to === "") {
+                    const $button = $form.find(".mec-fes-sub-button");
+                    const label = $button.attr("data-submit-another-label");
+                    if (label) $button.text(label);
+                } else {
+                    $postId.val(response.data.post_id);
+                }
 
                 // Redirect Currnet Page
                 if (response.data.redirect_to !== "") {

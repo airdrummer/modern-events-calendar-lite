@@ -518,18 +518,20 @@ jQuery(document).ready(function($)
             {
                 setTimeout(function()
                 {
-                    close();
                     var val = ($in.val() || '').trim();
                     var found = null;
                     for(var k = 0; k < options.length; k++){ if(options[k].label.toLowerCase() === val.toLowerCase()){ found = options[k]; break; } }
-                    if(found) writeLocal(found.total);
-                    else
+                    var h24 = readLocalH24();
+                    var mm = parseInt($m.val(), 10) || 0;
+                    if(found && found.total !== h24 * 60 + mm)
                     {
-                        var h24 = readLocalH24();
-                        var mm = parseInt($m.val(), 10) || 0;
-                        $in.val(mecTimeLabel(h24, mm, is12));
+                        choose(found.total);
+                        return;
                     }
+                    if(found) writeLocal(found.total);
+                    else $in.val(mecTimeLabel(h24, mm, is12));
                     toggleClear();
+                    close();
                 }, 150);
             });
         }
@@ -944,6 +946,7 @@ jQuery(document).ready(function($)
                 }
 
                 // 2. End must be on or after Start.
+                var zeroDuration = false;
                 if(endRaw)
                 {
                     var sDate = mecVLParseDate($startDate);
@@ -953,6 +956,8 @@ jQuery(document).ready(function($)
                         var allday = $('#mec_allday').is(':checked');
                         var sT = allday ? {hour: 0, min: 0} : mecVLTime24('mec_start_');
                         var eT = allday ? {hour: 0, min: 0} : mecVLTime24('mec_end_');
+                        zeroDuration = !allday && sT.hour === eT.hour && sT.min === eT.min &&
+                            sDate.getFullYear() === eDate.getFullYear() && sDate.getMonth() === eDate.getMonth() && sDate.getDate() === eDate.getDate();
                         var start = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate(), sT.hour, sT.min, 0, 0);
                         var finish = new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate(), eT.hour, eT.min, 0, 0);
 
@@ -1031,7 +1036,7 @@ jQuery(document).ready(function($)
                 // W8: occurrences <= 1
                 if(warningEnabled('repeat_count') && $endRadio.val() === 'occurrences'){ var ow = parseInt($('#mec_date_repeat_end_at_occurrences').val(), 10); if(!isNaN(ow) && ow <= 1) warnings.push('Repeat ends after only ' + ow + ' occurrence(s).'); }
                 // W10: zero duration
-                if(warningEnabled('zero_duration') && !$('#mec_allday').is(':checked')){ var sT = mecVLTime24('mec_start_'), eT = mecVLTime24('mec_end_'); if(sT && eT && sT.hour === eT.hour && sT.min === eT.min) warnings.push('Start and end times are identical (zero duration).'); }
+                if(zeroDuration && warningEnabled('zero_duration')) warnings.push('Start and end times are identical (zero duration).');
 
                 if(!warningsAcknowledged && warnings.length > 0)
                 {
@@ -1055,6 +1060,27 @@ jQuery(document).ready(function($)
         {
             var mecDirty = false;
             var $scope = $('#mec_metabox_details, #mec_metabox_booking, #mec_metabox_visibility, #mec_metabox_gallery');
+            // TinyMCE rewrites #content on load (drops the <p> tags WordPress
+            // printed), so compare the text without that formatting difference.
+            function contentField() {
+                return String($('#content').val() || '').replace(/<\/p>|<br\s*\/?>/gi, '\n').replace(/<p>/gi, '').replace(/&nbsp;|\u00a0/g, ' ').replace(/>\s+</g, '><').replace(/\s*\n\s*/g, '\n').trim();
+            }
+            function postFields() { return contentField() + $('#title, #side-sortables :input').not(':button, :submit, [name="_wpnonce"], [name="_ajax_nonce"]').serialize(); }
+            var savedFields = postFields();
+            var savedThumbnail = $('#_thumbnail_id').val();
+            window.mecEventEditorDirty = {
+                isDirty: function () {
+                    var editor = window.tinymce && window.tinymce.get('content');
+                    return mecDirty || savedFields !== postFields() || savedThumbnail !== $('#_thumbnail_id').val() || !!(editor && editor.isDirty());
+                },
+                clear: function () {
+                    mecDirty = false;
+                    savedFields = postFields();
+                    savedThumbnail = $('#_thumbnail_id').val();
+                    var editor = window.tinymce && window.tinymce.get('content');
+                    if (editor) editor.setDirty(false);
+                }
+            };
 
             // Ignore spurious change/input events fired by 3rd-party init scripts
             // (nice-select, select2, color picker, etc.) before the user interacts.

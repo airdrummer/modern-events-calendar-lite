@@ -118,42 +118,6 @@ class MEC_tickets extends MEC_base
                 <a class="button" href="<?php echo $main->add_qs_var('mec_add_global_tickets', 1); ?>" id="mec_add_global_tickets_button"><?php esc_html_e('Add Global Tickets', 'modern-events-calendar-lite'); ?></a>
                 <?php endif; ?>
             </div>
-            <?php
-            // Detect whether this event has global tickets applied
-            $mec_global_tickets_applied = 0;
-            if ($object_id) {
-                $mec_global_tickets_applied = (int) get_post_meta($object_id, 'mec_global_tickets_applied', true);
-            }
-            // Build quick heuristics by comparing event ticket names with global ticket names
-            $current_ticket_names = [];
-            foreach($tickets as $tk => $tv){ if(is_numeric($tk) && !empty($tv['name'])) $current_ticket_names[] = strtolower(trim($tv['name'])); }
-            $global_ticket_names = [];
-            foreach($global_tickets as $gk => $gv){ if(is_numeric($gk) && !empty($gv['name'])) $global_ticket_names[] = strtolower(trim($gv['name'])); }
-            $intersect_names = array_values(array_unique(array_intersect($current_ticket_names, $global_ticket_names)));
-            $classification = 'custom';
-            if(count($current_ticket_names) && count($global_ticket_names)){
-                if(count($intersect_names) === count($current_ticket_names) && count($current_ticket_names) <= count($global_ticket_names)){
-                    $classification = 'global_like';
-                } elseif(count($intersect_names) > 0){
-                    $classification = 'mixed';
-                }
-            }
-            ?>
-            <script>
-            (function(){
-                try{
-                    var eventId  = <?php echo (int) ($object_id ?: 0); ?>;
-                    var metaApplied = <?php echo $mec_global_tickets_applied ? 'true' : 'false'; ?>;
-                    var classification = <?php echo json_encode($classification); ?>;
-                    var names = {
-                        current: <?php echo json_encode($current_ticket_names); ?>,
-                        global: <?php echo json_encode($global_ticket_names); ?>,
-                        intersect: <?php echo json_encode($intersect_names); ?>
-                    };
-                    console.log('[MEC] Tickets source =>', (classification==='global_like'?'global':classification), { eventId: eventId, metaApplied: metaApplied, names: names });
-                }catch(e){}
-            })();
-            </script>
             <div id="mec_tickets">
                 <?php
                 $i = 0;

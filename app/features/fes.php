@@ -56,7 +56,9 @@ class MEC_feature_fes extends MEC_base
 
         // Upload featured image
         $this->factory->action('wp_ajax_mec_fes_upload_featured_image', [$this, 'fes_upload']);
-        $this->factory->action('wp_ajax_nopriv_mec_fes_upload_featured_image', [$this, 'fes_upload']);
+
+        // Guests can only reach the upload handler when guest submission is enabled (the handler checks it as well)
+        if (!empty($this->settings['fes_guest_status'])) $this->factory->action('wp_ajax_nopriv_mec_fes_upload_featured_image', [$this, 'fes_upload']);
 
         // Export the event
         $this->factory->action('wp_ajax_mec_fes_csv_export', [$this, 'mec_fes_csv_export']);
@@ -104,12 +106,26 @@ class MEC_feature_fes extends MEC_base
     /**
      * @return bool
      */
+    public function current_user_can_upload_files()
+    {
+        if (current_user_can('upload_files')) return true;
+        if (!is_user_logged_in() && empty($this->settings['fes_guest_status'])) return false;
+
+        return $this->current_user_can_submit_event();
+    }
+
+    /**
+     * @return bool
+     */
     public function validate_fes_term_creation_request()
     {
         $nonce = isset($_REQUEST['fes_nonce']) ? sanitize_text_field(wp_unslash($_REQUEST['fes_nonce'])) : '';
         if (!$nonce || !wp_verify_nonce($nonce, 'mec_fes_nonce')) return false;
 
-        return $this->current_user_can_submit_event();
+        // The nonce is public to every visitor, so guests also need guest submission to be enabled
+        if (!is_user_logged_in() && empty($this->settings['fes_guest_status'])) return false;
+
+        return $this->current_user_can_submit_event() === true;
     }
 
     /**
@@ -118,7 +134,16 @@ class MEC_feature_fes extends MEC_base
      */
     public function current_user_can_upsert_event($post_id)
     {
-        if ($post_id == -1) return true;
+        // New event
+        if ($post_id == -1)
+        {
+            if (!is_user_logged_in() && empty($this->settings['fes_guest_status'])) return false;
+
+            return $this->current_user_can_submit_event() === true;
+        }
+
+        // Guests never edit, and only events can be edited
+        if (!is_user_logged_in() || get_post_type($post_id) !== $this->PT) return false;
 
         $original_post_id = $this->main->get_original_event($post_id);
         if (current_user_can('edit_post', $original_post_id)) return true;
@@ -287,6 +312,14 @@ class MEC_feature_fes extends MEC_base
         }
 
         $event_id = intval(sanitize_text_field($_REQUEST['mec_event_id']));
+
+        // The nonce is public to every visitor, so ownership must be checked separately
+        if (!$this->main->user_can_manage_event($event_id))
+        {
+            status_header(403);
+            die(json_encode(['ex' => "error"]));
+        }
+
         $timestamp = isset($_REQUEST['timestamp']) ? sanitize_text_field($_REQUEST['timestamp']) : 0;
         $booking_ids = '';
         $type = isset($_REQUEST['type']) ? sanitize_text_field($_REQUEST['type']) : 'csv';
@@ -697,7 +730,7 @@ class MEC_feature_fes extends MEC_base
 
                 $output = fopen('php://output', 'w');
                 fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
-                fputcsv($output, $columns);
+                fputcsv($output, $this->main->csv_safe_row($columns));
 
                 foreach ($uniqueBookings as $booking)
                 {
@@ -708,7 +741,7 @@ class MEC_feature_fes extends MEC_base
                     }
 
                     $row = array_merge($bookingData, $booking['reg_fields'], $booking['fixed_fields']);
-                    fputcsv($output, $row);
+                    fputcsv($output, $this->main->csv_safe_row($row));
                 }
 
                 fclose($output);
@@ -740,6 +773,12 @@ class MEC_feature_fes extends MEC_base
         // Verify that the nonce is valid.
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_fes_upload_featured_image')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
+        // The nonce is public to every visitor, so check who may upload
+        if (!$this->current_user_can_upload_files()) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS', 'message' => esc_html__('You are not allowed to upload files.', 'modern-events-calendar-lite')]);
+
+        // Basic rate limiting, so one visitor cannot fill the uploads folder
+        if ($this->fes_upload_rate_limited()) $this->main->response(['success' => 0, 'code' => 'TOO_MANY_REQUESTS', 'message' => esc_html__('Too many uploads. Please wait a few minutes and try again.', 'modern-events-calendar-lite')]);
+
         // Include the function
         if (!function_exists('wp_handle_upload')) require_once ABSPATH . 'wp-admin/includes/file.php';
 
@@ -750,17 +789,9 @@ class MEC_feature_fes extends MEC_base
 
         $allowed = ['gif', 'jpeg', 'jpg', 'png', 'webp'];
 
-        $ex = explode('.', $uploaded_file['name']);
-        $extension = end($ex);
-
-        // Invalid Extension
-        if (!in_array($extension, $allowed)) $this->main->response(['success' => 0, 'code' => 'INVALID_EXTENSION', 'message' => sprintf(esc_html__('image extension is invalid. You can upload %s images.', 'modern-events-calendar-lite'), implode(', ', $allowed))]);
-
-        // Maximum File Size
-        $max_file_size = isset($this->settings['fes_max_file_size']) ? (int) ($this->settings['fes_max_file_size'] * 1000) : (5000 * 1000);
-
-        // Invalid Size
-        if ($uploaded_file['size'] > $max_file_size) $this->main->response(['success' => 0, 'code' => 'IMAGE_IS_TOO_BIG', 'message' => sprintf(esc_html__('Image is too big. Maximum size is %s KB.', 'modern-events-calendar-lite'), ($max_file_size / 1000))]);
+        // Name, size and content checks
+        $uploaded_file = $this->fes_upload_prepare($uploaded_file, $allowed);
+        if (is_wp_error($uploaded_file)) $this->main->response(['success' => 0, 'code' => $uploaded_file->get_error_code(), 'message' => $uploaded_file->get_error_message()]);
 
         $movefile = wp_handle_upload($uploaded_file, ['test_form' => false]);
 
@@ -773,6 +804,9 @@ class MEC_feature_fes extends MEC_base
             $message = esc_html__('Image uploaded!', 'modern-events-calendar-lite');
 
             $data['url'] = $movefile['url'];
+
+            // Only stored files count against the rate limit
+            $this->fes_upload_count();
         }
         else
         {
@@ -780,6 +814,267 @@ class MEC_feature_fes extends MEC_base
         }
 
         $this->main->response(['success' => $success, 'message' => $message, 'data' => $data]);
+    }
+
+    /**
+     * Runs every check on one uploaded image and returns the file, under the name
+     * it should be stored with, ready for wp_handle_upload()
+     * @param array $file One entry of $_FILES
+     * @param array $allowed
+     * @return array|WP_Error
+     */
+    public function fes_upload_prepare($file, $allowed)
+    {
+        // File name: an allowed image extension, whatever its case, and no second extension such as "shell.php.jpg"
+        $filename = $this->fes_upload_validate_name($file['name'] ?? '', $allowed);
+        if (is_wp_error($filename)) return $filename;
+
+        // Maximum File Size
+        $max_file_size = isset($this->settings['fes_max_file_size']) ? (int) ($this->settings['fes_max_file_size'] * 1000) : (5000 * 1000);
+        if (($file['size'] ?? 0) > $max_file_size) return new WP_Error('IMAGE_IS_TOO_BIG', sprintf(esc_html__('Image is too big. Maximum size is %s KB.', 'modern-events-calendar-lite'), ($max_file_size / 1000)));
+
+        // Content: the file must really be an image, whatever its name says.
+        // A file that did not arrive is left to wp_handle_upload() to report.
+        if (empty($file['error']) && !empty($file['tmp_name']) && is_uploaded_file($file['tmp_name']))
+        {
+            $filename = $this->fes_upload_validate_content($file['tmp_name'], $filename, $allowed);
+            if (is_wp_error($filename)) return $filename;
+        }
+
+        $file['name'] = $filename;
+        return $file;
+    }
+
+    /**
+     * Checks the name of an uploaded file and returns the name it will be stored under.
+     * The extension must be one of the allowed image types, whatever its case, and a
+     * second extension such as "shell.php.jpg" or "shell.php_.png" is refused.
+     * @param string $name
+     * @param array $allowed
+     * @return string|WP_Error
+     */
+    protected function fes_upload_validate_name($name, $allowed)
+    {
+        $name = is_string($name) ? trim($name) : '';
+
+        // Only the file name itself, never a path
+        $cut = -1;
+        foreach (['/', '\\'] as $separator)
+        {
+            $position = strrpos($name, $separator);
+            if ($position !== false && $position > $cut) $cut = $position;
+        }
+        if ($cut > -1) $name = substr($name, $cut + 1);
+
+        // The extension is whatever follows the last dot
+        $dot = strrpos($name, '.');
+        $extension = $dot === false ? '' : strtolower(substr($name, $dot + 1));
+
+        // Invalid Extension
+        if (!in_array($extension, $allowed, true)) return new WP_Error('INVALID_EXTENSION', sprintf(esc_html__('image extension is invalid. You can upload %s images.', 'modern-events-calendar-lite'), implode(', ', $allowed)));
+
+        // Everything that comes before the extension
+        $parts = explode('.', substr($name, 0, $dot));
+
+        // Extensions a web server may run as code. They never belong in the middle of an image name.
+        $executable = ['php', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8', 'phps', 'phar', 'phtml', 'pht', 'pgif', 'phtm', 'cgi', 'shtml', 'shtm', 'jsp', 'jspx', 'jhtml', 'asp', 'aspx', 'asa', 'asax', 'ashx', 'asmx', 'axd', 'cer', 'hta', 'htaccess', 'cfm', 'cfml', 'cfc', 'exe', 'dll', 'bat', 'cmd'];
+
+        // Invalid Second Extension. Judged on the name as WordPress cleans it up: "shell.asp;.jpg" becomes "shell.asp_.jpg".
+        foreach (array_slice(explode('.', sanitize_file_name($name)), 1, -1) as $part)
+        {
+            if (in_array(trim(strtolower($part), " \t\n\r\0\x0B_-"), $executable, true)) return new WP_Error('DOUBLE_EXTENSION', esc_html__('File name is invalid. Please rename the image and upload it again.', 'modern-events-calendar-lite'));
+        }
+
+        // Store the file with a single extension: "my.event.jpg" is stored as "my-event.jpg".
+        // WordPress then cleans the name up, including a name with nothing before its extension.
+        $basename = trim(implode('-', array_filter(array_map('trim', $parts), 'strlen')), '-_ ');
+
+        return sanitize_file_name($basename . '.' . $extension);
+    }
+
+    /**
+     * Checks that an uploaded file really is an image of an allowed type, by its content
+     * and not by its name, and returns the name it will be stored under.
+     * @param string $file
+     * @param string $filename
+     * @param array $allowed
+     * @return string|WP_Error
+     */
+    protected function fes_upload_validate_content($file, $filename, $allowed)
+    {
+        $mimes = array_intersect_key(['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'jpe' => 'image/jpeg', 'gif' => 'image/gif', 'png' => 'image/png', 'webp' => 'image/webp'], array_flip($allowed));
+
+        // WordPress compares the file content with the name: a file that is not an image gets no type at all
+        $check = wp_check_filetype_and_ext($file, $filename, $mimes);
+
+        // Not an image, or an image type that is not allowed here
+        if (empty($check['ext']) || empty($check['type']) || strpos($check['type'], 'image/') !== 0) return $this->fes_upload_invalid_image();
+
+        // The checks above only read the first bytes, so a script behind an image header passes them.
+        // PHP code has no place in an image, wherever in the file it sits.
+        $content = file_get_contents($file);
+        if ($content === false || preg_match('/<\?php\s|<\?=\s*(?:\$_|`|(?:eval|assert|system|exec|shell_exec|passthru|base64_decode)\s*\()/i', $content)) return $this->fes_upload_invalid_image();
+        unset($content);
+
+        // And the whole image must open
+        $decoded = $this->fes_upload_decode($file);
+        if (is_wp_error($decoded)) return $decoded;
+
+        // An image saved under a wrong extension, such as a PNG named "photo.jpg", is stored under its real extension
+        if (!empty($check['proper_filename'])) return sanitize_file_name((string) $check['proper_filename']);
+
+        return $filename;
+    }
+
+    /**
+     * Opens the image with GD or Imagick to make sure that there is a picture behind the header.
+     * The file itself is not changed. A format that the server cannot decode is let through.
+     * @param string $file
+     * @return true|WP_Error
+     */
+    protected function fes_upload_decode($file)
+    {
+        $info = function_exists('getimagesize') ? @getimagesize($file) : false;
+        if ($info === false) return function_exists('getimagesize') ? $this->fes_upload_invalid_image() : true;
+        if (empty($info[0]) || empty($info[1])) return $this->fes_upload_invalid_image();
+
+        $types = [IMAGETYPE_GIF => 'GIF', IMAGETYPE_JPEG => 'JPEG', IMAGETYPE_PNG => 'PNG'];
+        if (defined('IMAGETYPE_WEBP')) $types[IMAGETYPE_WEBP] = 'WEBP';
+
+        $format = $types[$info[2]] ?? '';
+        if (!$format) return $this->fes_upload_invalid_image();
+
+        // GD cannot open animated WebP
+        $header = (string) file_get_contents($file, false, null, 0, 21);
+        $animated_webp = $format === 'WEBP' && strlen($header) === 21 && substr($header, 12, 4) === 'VP8X' && (ord($header[20]) & 2);
+
+        $gd_bits = ['GIF' => 'IMG_GIF', 'JPEG' => 'IMG_JPG', 'PNG' => 'IMG_PNG', 'WEBP' => 'IMG_WEBP'];
+        $gd = !$animated_webp && function_exists('imagecreatefromstring') && function_exists('imagetypes') && defined($gd_bits[$format]) && (imagetypes() & constant($gd_bits[$format]));
+
+        if ($gd)
+        {
+            // GD keeps the whole bitmap in memory. Refuse what does not fit instead of dying on it.
+            wp_raise_memory_limit('image');
+
+            $limit = wp_convert_hr_to_bytes(ini_get('memory_limit'));
+            $needed = (float) $info[0] * $info[1] * 5 + filesize($file) * 2;
+            if ($limit > 0 && memory_get_usage() + $needed > $limit) return new WP_Error('IMAGE_DIMENSIONS_TOO_BIG', esc_html__('The image dimensions are too large. Please resize it and upload it again.', 'modern-events-calendar-lite'));
+
+            $image = @imagecreatefromstring(file_get_contents($file));
+            if (!$image) return $this->fes_upload_invalid_image();
+
+            if (PHP_VERSION_ID < 80000) imagedestroy($image);
+            return true;
+        }
+
+        if (class_exists('Imagick') && Imagick::queryFormats($format))
+        {
+            try
+            {
+                $image = new Imagick();
+                $image->readImage($file);
+                $image->clear();
+            }
+            catch (Exception $e)
+            {
+                return $this->fes_upload_invalid_image();
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The error returned for a file that is not a valid image
+     * @return WP_Error
+     */
+    protected function fes_upload_invalid_image()
+    {
+        return new WP_Error('INVALID_IMAGE', esc_html__('The file is not a valid image. Please upload a GIF, JPG, PNG or WebP image.', 'modern-events-calendar-lite'));
+    }
+
+    /**
+     * Rate limit state of the current visitor on the frontend.
+     * Fixed window, logged-in users per user and guests per IP. Users with the "upload_files"
+     * capability are not limited. Defaults per 10 minutes:
+     * - "upload" (stored files): 100 per user, 150 per guest IP. Filter "mec_fes_upload_rate_limit".
+     * - "submit" (new events): 30 per user, 30 per guest IP. Filter "mec_fes_submit_rate_limit".
+     * Return ['limit' => 0] from a filter to disable that limit.
+     * @param string $type "upload" or "submit"
+     * @return array
+     */
+    private function fes_rate_state($type)
+    {
+        $user_id = get_current_user_id();
+
+        $limits = ['upload' => ($user_id ? 100 : 150), 'submit' => 30];
+        $config = apply_filters('mec_fes_' . $type . '_rate_limit', ['limit' => $limits[$type], 'window' => 600], $user_id);
+        $limit = isset($config['limit']) ? (int) $config['limit'] : 0;
+        if (current_user_can('upload_files')) $limit = 0;
+        $window = isset($config['window']) ? max(1, (int) $config['window']) : 600;
+
+        // REMOTE_ADDR on purpose: forwarded headers are client-controlled. Sites behind a proxy can map the real IP with the filter.
+        if ($user_id) $who = 'u' . $user_id;
+        else $who = 'ip' . apply_filters('mec_fes_' . $type . '_rate_limit_ip', isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown');
+
+        $bucket = (int) floor(time() / $window);
+        $key = 'mec_fes_rl_' . $type . '_' . md5($who);
+        $state = get_transient($key);
+
+        // Outside of the window the actions were counted in, so start over
+        if (!is_array($state) || !isset($state['bucket'], $state['count']) || (int) $state['bucket'] !== $bucket) $state = ['bucket' => $bucket, 'count' => 0];
+
+        return [
+            'limit' => $limit,
+            'window' => $window,
+            'key' => $key,
+            'bucket' => $bucket,
+            'count' => (int) $state['count'],
+        ];
+    }
+
+    /**
+     * Has the current visitor reached the rate limit?
+     * @param string $type
+     * @return bool
+     */
+    private function fes_rate_limited($type)
+    {
+        $state = $this->fes_rate_state($type);
+        return $state['limit'] > 0 && $state['count'] >= $state['limit'];
+    }
+
+    /**
+     * Counts one action for the current visitor
+     * @param string $type
+     * @return void
+     */
+    private function fes_rate_count($type)
+    {
+        $state = $this->fes_rate_state($type);
+
+        // Disabled
+        if ($state['limit'] <= 0) return;
+
+        set_transient($state['key'], ['bucket' => $state['bucket'], 'count' => $state['count'] + 1], $state['window'] + 5);
+    }
+
+    /**
+     * Has the current visitor reached the frontend upload rate limit?
+     * @return bool
+     */
+    public function fes_upload_rate_limited()
+    {
+        return $this->fes_rate_limited('upload');
+    }
+
+    /**
+     * Counts one stored file for the current visitor
+     * @return void
+     */
+    public function fes_upload_count()
+    {
+        $this->fes_rate_count('upload');
     }
 
     public function fes_form()
@@ -798,6 +1093,9 @@ class MEC_feature_fes extends MEC_base
 
         // Show a warning to current user if modification of post is not possible for him/her
         if (!$this->current_user_can_upsert_event($post_id)) $this->main->response(['success' => 0, 'message' => esc_html__("Sorry! You don't have access to modify this event.", 'modern-events-calendar-lite'), 'code' => 'NO_ACCESS']);
+
+        // Basic rate limiting on new events. Editing an existing event is not limited.
+        if ($post_id == -1 && $this->fes_rate_limited('submit')) $this->main->response(['success' => 0, 'message' => esc_html__('Too many submissions. Please wait a few minutes and try again.', 'modern-events-calendar-lite'), 'code' => 'TOO_MANY_REQUESTS']);
 
         // Validate Captcha
         if ($this->getCaptcha()->status('fes') and !$this->getCaptcha()->is_valid())
@@ -961,6 +1259,9 @@ class MEC_feature_fes extends MEC_base
             $post_id = wp_insert_post($post);
 
             $method = 'added';
+
+            // Only stored events count against the rate limit
+            if ($post_id) $this->fes_rate_count('submit');
 
             // FES Flag
             update_post_meta($post_id, 'mec_created_by_fes', 1);

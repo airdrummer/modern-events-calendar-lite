@@ -131,32 +131,32 @@ if($this->is_enabled('data_time') || $this->is_enabled('local_time') || $this->i
                             ?>
                                 <a href="<?php echo $organizer_link;?>" target="<?php echo $settings['advanced_organizer']['organizer_link_target'] ?? '_blank'; ?>">
                                     <i class="mec-sl-link"></i>
-                                    <h6><?php echo (isset($organizer['name']) ? esc_html($organizer['name']) : ''); ?></h6>
+                                    <span class="mec-meta-label"><?php echo (isset($organizer['name']) ? esc_html($organizer['name']) : ''); ?></span>
                                 </a>
                             <?php }else{ ?>
                                 <?php echo $icons->display('people'); ?>
-                                <h6><?php echo (isset($organizer['name']) ? esc_html($organizer['name']) : ''); ?></h6>
+                                <span class="mec-meta-label"><?php echo (isset($organizer['name']) ? esc_html($organizer['name']) : ''); ?></span>
                             <?php } ?>
                         </dd>
                     <?php endif;
                     if(isset($organizer['tel']) && !empty($organizer['tel'])): ?>
                         <dd class="mec-organizer-tel">
                             <?php echo $icons->display('phone'); ?>
-                            <h6><?php esc_html_e('Phone', 'modern-events-calendar-lite'); ?></h6>
+                            <span class="mec-meta-label"><?php esc_html_e('Phone', 'modern-events-calendar-lite'); ?></span>
                             <a href="tel:<?php echo esc_attr($organizer['tel']); ?>"><?php echo esc_html($organizer['tel']); ?></a>
                         </dd>
                     <?php endif;
                     if(isset($organizer['email']) && !empty($organizer['email'])): ?>
                         <dd class="mec-organizer-email">
                             <?php echo $icons->display('envelope'); ?>
-                            <h6><?php esc_html_e('Email', 'modern-events-calendar-lite'); ?></h6>
+                            <span class="mec-meta-label"><?php esc_html_e('Email', 'modern-events-calendar-lite'); ?></span>
                             <a href="mailto:<?php echo esc_attr($organizer['email']); ?>"><?php echo esc_html($organizer['email']); ?></a>
                         </dd>
                     <?php endif;
                     if(isset($organizer['url']) && !empty($organizer['url'])): ?>
                         <dd class="mec-organizer-url">
                             <?php echo $icons->display('sitemap'); ?>
-                            <h6><?php esc_html_e('Website', 'modern-events-calendar-lite'); ?></h6>
+                            <span class="mec-meta-label"><?php esc_html_e('Website', 'modern-events-calendar-lite'); ?></span>
                             <span><a href="<?php echo esc_url($organizer['url']); ?>" class="mec-color-hover" target="<?php echo $settings['advanced_organizer']['organizer_link_target'] ?? '_blank'; ?>"><?php echo (isset($organizer['page_label']) and trim($organizer['page_label'])) ? esc_html($organizer['page_label']) : esc_html($organizer['url']); ?></a></span>
                             <?php do_action('mec_single_default_organizer', $organizer); ?>
                         </dd>

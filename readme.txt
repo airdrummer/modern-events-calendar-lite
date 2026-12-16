@@ -1,11 +1,11 @@
-=== Modern Events Calendar Lite ===
+﻿=== Modern Events Calendar Lite ===
 Contributors: webnus
 Donate link: https://webnus.net
 Tags: Event, Events, Calendar, Booking, Schedule, Organizer, Venue
 Requires at least: 4.0.0
-Tested up to: 8.5
-Stable tag: 7.38.2.2
-Requires PHP: 7.4
+Tested up to: 7.1
+Stable tag: 7.39.0
+Requires PHP: 5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -473,15 +473,64 @@ You can see [plugin documentation](https://webnus.net/dox/modern-events-calendar
 
 == Changelog ==
 
-= 7.38.2.2 - 14nov26
-- fixed display_cancellation_reason: it now always displays SEO Schema / Event Status 
-		(other than Eventscheduled), and cancel reason if specified 
-
-= 7.38.2.1 - 11nov26
-- fixed ical CREATED/LAST-MODIFIED format
-- added missing timezone display, reformat
-- fixed countdown
-
+= 7.39.0 - 13 December 2026 =
+- Improved: Security hardening of AJAX, REST, payment and export handlers.
+- Improved: Front-end and gallery uploaders accept only valid images, and uploads and event submissions are now rate limited.
+- Improved: Draft and private events can no longer be booked by visitors, Editors can no longer save settings through the Setup Wizard, and guests need guest submission enabled to upload files or add speakers.
+- Fixed: Paid WooCommerce orders that could be completed without creating an MEC booking.
+- Fixed: Forms and event modules missing from event pages on WordPress 7.2 when the content includes a form from WPForms or a similar plugin.
+- Improved: Stripe booking retries and error logging.
+- Fixed: Booking and event database tables not being created on MyISAM and older InnoDB servers, so tickets never sold out. "Install Again" now reports errors.
+- Fixed: Appointment slots moving or disappearing after saving, including the first slot of non-repeating appointments and multiple periods on one day.
+- Fixed: Critical error on the event edit screen for tickets saved without start or end times.
+- Fixed: Attendees page crashing when a booking record had been deleted outside MEC.
+- Fixed: Stripe refunds now default to the amount actually paid instead of the full booking price.
+- Added: Redesigned Bookings admin with a grouped list, new filters, quick confirm/reject and a new booking edit screen.
+- Improved: Redesigned Booking Report screen with event and attendee search, sold ticket counts and a confirmation before bookings are deleted.
+- Fixed: Booked dates beyond the first 100 occurrences missing from the Booking Report.
+- Fixed: Email editor not loading in the Booking Report after switching to another event.
+- Fixed: Invoice add-on filters ignoring the date selected in the Booking Report.
+- Fixed: Empty ticket price in the attendees step of the booking form when the price label is empty.
+- Added: AI Mode for editing existing events.
+- Added: Rebuilt Setup Wizard, Add Event and Add Shortcode wizards.
+- Improved: Redesigned MEC AI page with a more detailed preview, Regenerate, Discard and Cancel.
+- Improved: Redesigned shortcode editor and icon pickers.
+- Improved: Webhook editor now follows the new admin design.
+- Fixed: Layout issues on small screens and RTL sites in the admin, event submission and booking screens.
+- Added: Event Month filter based on scheduled dates.
+- Added: "Submit Another Event" button that keeps the form filled in.
+- Added: Webhook signing secrets and delivery IDs, and duplicate webhook events are skipped.
+- Added: Rate limiting for MEC REST API routes.
+- Added: WordPress abilities to list, read, create, edit and delete MEC categories.
+- Added: %%ticket_summary%% placeholder for booking notifications.
+- Improved: Settings backups no longer include secrets, and existing credentials are kept on import.
+- Fixed: Single and recurring event imports from Events Manager.
+- Fixed: Tickets and attendees not being imported from The Events Calendar.
+- Fixed: Valid purchase codes being rejected after changing the code on a site.
+- Fixed: Empty Booking Options and unclear controls in the frontend form.
+- Fixed: A debug message that could break the ticket form.
+- Fixed: End time not updating when typing a start time, and midnight handling in 24-hour mode.
+- Fixed: False zero-duration warnings for multi-day events.
+- Fixed: Excel exports on hosts with read-only admin folders.
+- Fixed: Ticket prices and empty performer fields in event schema.
+- Fixed: "No Events" message disappearing after an empty search.
+- Fixed: Monthly view day buttons being restyled by theme button CSS.
+- Fixed: Single event layout overflowing narrow theme containers on large screens.
+- Fixed: Old Google Maps clusters staying visible after zooming.
+- Fixed: Carousel autoplay not turning off with a delay of zero.
+- Fixed: Missing links in the Printable Calendar.
+- Fixed: Tutor LMS conflict that broke dropdown fields and form styles in MEC admin screens.
+- Fixed: Missing Fluent and Liquid style thumbnails in the shortcode editor.
+- Fixed: An early translation loading warning.
+- Added: Separate dashboard notice for staging site activations.
+- Added: Image Resolution option for the Elementor Gallery widget.
+- Fixed: Clicking a gallery thumbnail changing the main image of other galleries on the same page.
+- Improved: The featured image is hidden when an event has a gallery, to avoid duplicate images.
+- Improved: Text contrast and heading structure in the single event details box.
+- Improved: Consistent design for admin notices and the license activation box.
+- Improved: Redesigned Go Pro page (Lite).
+- Fixed: Plugin updates not being detected on the dashboard and Support page (Lite).
+- Fixed: Other issues, including recurring dates, secondary locations and organizers, and repeated saves.
 
 = 7.38.2 - 11 November 2026 =
 - Added: Admin Dark Mode option in Appearance settings, separate from the front-end dark mode (the front-end option is now labeled Frontend Dark Mode).

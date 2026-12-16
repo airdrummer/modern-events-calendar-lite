@@ -121,6 +121,10 @@ class MEC
         // Include needed assets (CSS, JavaScript etc.) in the WordPress backend
         $factory->action('admin_enqueue_scripts', array($factory, 'register_styles_and_scripts'), 0);
         $factory->action('admin_enqueue_scripts', array($factory, 'load_backend_assets'), 0);
+        // After Tutor LMS (default priority 10) has queued its admin assets.
+        $factory->action('admin_enqueue_scripts', array($factory, 'dequeue_tutor_assets_on_mec_screens'), 100);
+        // Tutor appends body classes without a leading space; fix glued MEC classes last.
+        $factory->filter('admin_body_class', array($factory, 'repair_tutor_admin_body_class'), 999);
 
         // Include needed assets (CSS, JavaScript etc.) in the website frontend
         $main = MEC::getInstance('app.libraries.main');
@@ -132,8 +136,8 @@ class MEC
         // Register the shortcodes
         $factory->action('init', array($factory, 'load_shortcodes'));
 
-        // Register language files for localization before MEC triggers translations.
-        $factory->action('plugins_loaded', array($factory, 'load_languages'));
+        // Load translations once WordPress is ready, before builder integrations.
+        $factory->action('after_setup_theme', array($factory, 'load_languages'), 0);
 
         // Plugin Update Notification
         $factory->action('in_plugin_update_message-' . MEC_BASENAME , array($factory, 'mecShowUpgradeNotification') , 10,2);

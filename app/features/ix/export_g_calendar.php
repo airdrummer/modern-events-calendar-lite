@@ -23,6 +23,7 @@ include MEC::import('app.features.ix.header', true, true);
                             <h2 class="mec-form-subtitle mec-page-section"><?php esc_html_e('Add events to Google Calendar', 'modern-events-calendar-lite'); ?></h2>
                             <p class="description"><?php esc_html_e("Add your desired website events to your Google Calendar.", 'modern-events-calendar-lite'); ?> <?php echo sprintf(esc_html__('You should set %s as redirect page in Google App Console.', 'modern-events-calendar-lite'), '<code>'.esc_url($this->main->add_qs_vars(array('mec-ix-action'=>'google-calendar-export-get-token'), $this->main->URL('backend').'admin.php?page=MEC-ix&tab=MEC-g-calendar-export')).'</code>'); ?></p>
                             <form id="mec_g_calendar_export_form_authenticate" action="<?php echo esc_url($this->main->get_full_url()); ?>" method="POST">
+                                <?php wp_nonce_field('mec_g_calendar_export', '_wpnonce', false); ?>
                                 <div class="mec-form-row mec-field">
                                     <div class="mec-field__label">
                                         <label for="mec_ix_google_export_client_id"><?php esc_html_e('App Client ID', 'modern-events-calendar-lite'); ?></label>
@@ -58,6 +59,7 @@ include MEC::import('app.features.ix.header', true, true);
                         <?php if($this->action == 'google-calendar-export-start'): ?>
                         <div class="mec-panel">
                             <form id="mec_g_calendar_export_form_do">
+                                <?php wp_nonce_field('mec_g_calendar_export', '_wpnonce', false); ?>
                                 <h5 class="mec-panel__title"><?php esc_html_e('Website Events', 'modern-events-calendar-lite'); ?></h5>
                                 <ul class="mec-select-deselect-actions" data-for="#mec_export_g_calendar_events">
                                     <li data-action="select-all"><?php esc_html_e('Select All', 'modern-events-calendar-lite'); ?></li>

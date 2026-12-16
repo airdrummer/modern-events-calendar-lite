@@ -130,14 +130,25 @@ class MEC_feature_certificates extends MEC_base
      */
     private function get_request()
     {
-        $ex = explode('-', $_GET['key'] ?? ''); // [attendee_id]-[mec-booking-id]-[transaction-id]-[ticket-id]
+        $key = isset($_GET['key']) && is_string($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+        $ex = explode('-', $key); // [attendee_id]-[mec-booking-id]-[transaction-id]-[ticket-id]
 
-        return [
-            $ex[0] ?? null,
-            $ex[1] ?? null,
-            $ex[2] ?? null,
-            $ex[3] ?? null
-        ];
+        $invalid = [null, null, null, null];
+        if(count($ex) !== 4) return $invalid;
+
+        list($attendee_id, $mec_booking_id, $transaction_id, $ticket_id) = $ex;
+
+        // All parts of the key must belong to the same booking, otherwise attendee data is guessable by ID
+        $record = $this->main->get_mec_attendee_record((int) $attendee_id);
+        if(
+            !$record
+            || (string) $record->mec_booking_id !== $mec_booking_id
+            || !trim((string) $record->transaction_id)
+            || !hash_equals((string) $record->transaction_id, $transaction_id)
+            || (string) $record->ticket_id !== $ticket_id
+        ) return $invalid;
+
+        return $ex;
     }
 
     /**
@@ -147,7 +158,7 @@ class MEC_feature_certificates extends MEC_base
     {
         $booking = $this->get_requested_booking();
 
-        return get_post($booking->event_id);
+        return $booking ? get_post($booking->event_id) : null;
     }
 
     /**
@@ -257,7 +268,7 @@ class MEC_feature_certificates extends MEC_base
     {
         $event = $this->get_requested_event();
         
-        return $event ? $event->post_title : 'N/A';
+        return $event ? esc_html($event->post_title) : 'N/A';
     }
 
     /**
@@ -283,7 +294,7 @@ class MEC_feature_certificates extends MEC_base
             $ticket_id
         ) = $this->get_request();
 
-        return $attendee_id;
+        return esc_html((string) $attendee_id);
     }
 
     /**
@@ -294,7 +305,7 @@ class MEC_feature_certificates extends MEC_base
         $attendee = $this->get_requested_booking_attendee_data();
         if (is_array($attendee) && isset($attendee['name']) && trim((string) $attendee['name']))
         {
-            return $attendee['name'];
+            return esc_html($attendee['name']);
         }
 
         $attendee = $this->get_requested_attendee();
@@ -302,7 +313,7 @@ class MEC_feature_certificates extends MEC_base
         {
             $user = $this->getUser()->get($attendee->user_id);
             $name = trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? ''));
-            if (trim($name)) return $name;
+            if (trim($name)) return esc_html($name);
         }
 
         return 'N/A';
@@ -320,7 +331,7 @@ class MEC_feature_certificates extends MEC_base
             $ticket_id
         ) = $this->get_request();
 
-        return $transaction_id;
+        return esc_html((string) $transaction_id);
     }
 
     /**
@@ -335,7 +346,7 @@ class MEC_feature_certificates extends MEC_base
             $ticket_id
         ) = $this->get_request();
 
-        return $ticket_id;
+        return esc_html((string) $ticket_id);
     }
 
     /**
@@ -352,16 +363,19 @@ class MEC_feature_certificates extends MEC_base
 
         $event = $this->get_requested_event();
 
+        if(!$event) return 'N/A';
+
         $event_tickets = get_post_meta($event->ID, 'mec_tickets', true);
         if(!is_array($event_tickets)) $event_tickets = [];
 
-        return isset($event_tickets[$ticket_id]) ? $event_tickets[$ticket_id]['name'] : 'N/A';
+        return isset($event_tickets[$ticket_id]) ? esc_html($event_tickets[$ticket_id]['name']) : 'N/A';
     }
 
     public function send_certificates()
     {
         // Current User is not Permitted
         if(!current_user_can('manage_options')) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
+        if(!isset($_POST['_wpnonce']) || !wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_send_certificates')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
         $template = isset($_POST['template']) ? sanitize_text_field($_POST['template']) : 0;
         $attendee_ids = isset($_POST['attendee_ids']) ? sanitize_text_field($_POST['attendee_ids']) : '';

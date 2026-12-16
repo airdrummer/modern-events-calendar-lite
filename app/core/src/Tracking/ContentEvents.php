@@ -17,6 +17,12 @@ namespace MEC\Tracking;
 class ContentEvents
 {
     /**
+     * Post meta: when an 'updated' mec_event_published was last sent for
+     * this event (unix time). Drives the per-event update interval.
+     */
+    const UPDATED_META = 'mec_tracked_updated_at';
+
+    /**
      * Post IDs that transitioned to publish during this request, captured on
      * transition_post_status and consumed on save_post, so we can tell
      * "created" (first publish) from "updated" (subsequent saves).
@@ -83,7 +89,57 @@ class ContentEvents
         if ($is_created) unset(self::$created[$post_id]);
         elseif (!$update) return; // untracked edge (import etc.) — do nothing
 
-        self::event_published($post_id, $is_created ? 'created' : 'updated');
+        // No consent: nothing would be sent, so write no tracking state either.
+        if (!PostHog::is_allowed()) return;
+
+        $action = $is_created ? 'created' : 'updated';
+        if (!self::within_volume_limits($post_id, $action)) return;
+
+        self::event_published($post_id, $action);
+    }
+
+    /**
+     * Volume limits for mec_event_published (F1 plan, B1).
+     *
+     * Edits used to be sent on every save without limit: a handful of sites
+     * re-saving thousands of events a day through syncs produced over a
+     * million events a month and exhausted the shared PostHog quota.
+     *
+     *   updated — at most once per event per interval (default 24h, counted
+     *             from the last created OR updated event sent), and at most
+     *             N per site per UTC day (default 10).
+     *   created — at most N per site per UTC day (default 50), so a bulk
+     *             import cannot flood the quota either.
+     *
+     * Both caps and the interval are filterable.
+     *
+     * @param int    $post_id
+     * @param string $action 'created'|'updated'
+     * @return bool True when the event may be sent.
+     */
+    protected static function within_volume_limits($post_id, $action)
+    {
+        $default_cap = ($action === 'created') ? 50 : 10;
+        $cap = (int) apply_filters('mec_posthog_event_published_daily_cap', $default_cap, $action);
+
+        // Cheapest exit first: today's site-wide allowance already used up.
+        if (Util::daily_cap_reached('event_' . $action, $cap)) return false;
+
+        if ($action === 'updated')
+        {
+            $interval = (int) apply_filters('mec_posthog_event_update_interval', DAY_IN_SECONDS);
+            $last     = (int) get_post_meta($post_id, self::UPDATED_META, true);
+            if ($last && (time() - $last) < $interval) return false;
+        }
+
+        if (!Util::daily_allowance('event_' . $action, $cap)) return false;
+
+        // Also stamped on 'created': the editor often saves a new event in
+        // two requests (main save, then the meta boxes), and the second one
+        // must not count as an edit.
+        update_post_meta($post_id, self::UPDATED_META, time());
+
+        return true;
     }
 
     /**

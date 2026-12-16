@@ -1437,7 +1437,7 @@ jQuery(document).ready(function()
                 $database_setup_button.attr("disabled", false);
                 $database_setup_button.text($database_setup_button.data("text"));
                 
-                $database_setup_message.html(`<div class="mec-success">${response.message}</div>`);
+                $database_setup_message.html(`<div class="${response.success ? "mec-success" : "mec-error"}">${response.message}</div>`);
             },
             error: function()
             {

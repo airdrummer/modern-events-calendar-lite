@@ -22,8 +22,8 @@ namespace MEC\Tracking;
  *   - email is a PERSON property only ($set); it is never an event property.
  *
  * Common properties on every event: site_instance_id, edition, event_source,
- * plugin_version, wp_version, php_version, plus edd_customer_id whenever the
- * account id is known.
+ * plugin_version, wp_version, php_version, telemetry_schema, plus
+ * edd_customer_id whenever the account id is known.
  */
 class PostHog
 {
@@ -83,6 +83,38 @@ class PostHog
      * Maximum queued events kept (queue is a safety net, not a buffer).
      */
     const QUEUE_MAX = 20;
+
+    /**
+     * Version of the telemetry definitions, sent on EVERY event as
+     * `telemetry_schema`. Bump it whenever an event or property changes
+     * meaning, so analyses can tell old definitions from new ones.
+     *
+     *   1 (implicit, no property) — up to 7.38.x
+     *   2 — F1: capped mec_event_published, working visitor relay, extended
+     *       snapshot (freshness, activity, real usage, paid bookings)
+     */
+    const SCHEMA_VERSION = 2;
+
+    /**
+     * Whether events may be sent right now (consent accepted, or forced).
+     *
+     * @return bool
+     */
+    public static function is_allowed()
+    {
+        return get_option(self::CONSENT_OPTION) === 'accepted' || apply_filters('mec_posthog_force', false);
+    }
+
+    /**
+     * Whether a project key is configured. An empty key (constant or the
+     * `mec_posthog_api_key` filter) is the documented way to turn sending off.
+     *
+     * @return bool
+     */
+    public function is_configured()
+    {
+        return $this->get_api_key() !== '';
+    }
 
     /**
      * Settings whose value changes we track individually (filterable). An
@@ -326,21 +358,23 @@ class PostHog
      * @param array  $properties Event properties.
      * @param array  $set        Extra person properties merged into $set.
      * @param string $source     'php' (default) or 'js' for relayed client events.
-     * @return void
+     * @return bool False when nothing was sent, or when a blocking send failed
+     *              (no HTTP 2xx). True when sent (fire-and-forget sends are
+     *              assumed delivered).
      */
     public function capture($event, $properties = array(), $set = array(), $source = 'php')
     {
         $api_key = $this->get_api_key();
-        if (!$api_key) return;
+        if (!$api_key) return false;
 
         // Opt-in gate: only send once the user has accepted tracking.
-        if (get_option(self::CONSENT_OPTION) !== 'accepted' && !apply_filters('mec_posthog_force', false))
+        if (!self::is_allowed())
         {
             // Install-lifecycle events may fire before the consent popup is even
             // seen (plugin activation). Queue them for retroactive replay.
             if (in_array($event, $this->queueable, true)) $this->queue_event($event, $properties, $set, $source);
 
-            return;
+            return false;
         }
 
         // Replay anything queued earlier (activation before consent) once.
@@ -370,7 +404,11 @@ class PostHog
 
         // Blocking + logging while debugging (so events are easy to verify locally);
         // fire-and-forget otherwise so tracking never slows down a request.
-        $blocking = apply_filters('mec_posthog_blocking', (defined('WP_DEBUG') && WP_DEBUG), $event);
+        // Exception: the weekly snapshot always waits for the reply — it runs
+        // in WP-Cron (no visitor waits) and needs to know whether it arrived,
+        // so a failed send is retried on the next daily run (F1 plan, B9).
+        $blocking_default = (defined('WP_DEBUG') && WP_DEBUG) || $event === 'mec_usage_snapshot';
+        $blocking = apply_filters('mec_posthog_blocking', $blocking_default, $event);
 
         $response = wp_remote_post($this->get_host() . '/i/v0/e/', array(
             'headers'  => array('Content-Type' => 'application/json'),
@@ -384,6 +422,13 @@ class PostHog
             if (is_wp_error($response)) error_log('MEC PostHog: ' . $response->get_error_message());
             else error_log('MEC PostHog: HTTP ' . wp_remote_retrieve_response_code($response) . ' - ' . wp_remote_retrieve_body($response));
         }
+
+        if (!$blocking) return true;
+        if (is_wp_error($response)) return false;
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+
+        return $code >= 200 && $code < 300;
     }
 
     /**
@@ -497,6 +542,7 @@ class PostHog
             'plugin_version'   => defined('MEC_VERSION') ? MEC_VERSION : null,
             'wp_version'       => isset($wp_version) ? $wp_version : null,
             'php_version'      => PHP_VERSION,
+            'telemetry_schema' => self::SCHEMA_VERSION,
         );
 
         // edd_customer_id wherever available (Identity rule).

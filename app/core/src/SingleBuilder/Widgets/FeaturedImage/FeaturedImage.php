@@ -7,6 +7,18 @@ use MEC\SingleBuilder\Widgets\WidgetBase;
 
 class FeaturedImage extends WidgetBase {
 
+	/**
+	 * Whether the event has Event Gallery images set.
+	 *
+	 * @param int $event_id
+	 * @return bool
+	 */
+	public static function event_has_gallery( $event_id ){
+
+		$gallery = get_post_meta( $event_id, 'mec_event_gallery', true );
+		return is_array( $gallery ) && count( $gallery ) > 0;
+	}
+
 	public function get_thumbnail( $event_id, $width = 512 ,$height = 512 ){
 
 		return get_the_post_thumbnail(
@@ -36,13 +48,19 @@ class FeaturedImage extends WidgetBase {
 			return '';
 		}
 
-		$settings = $this->settings;
 		$atts = shortcode_atts( [
 				'image_width' => 500,
 				'image_height' => 500,
 			],
 			$atts
 		);
+
+		// When a gallery exists, Event Gallery already shows the featured image as the main slide.
+		// Hide this widget on the frontend so both widgets can stay in the single layout.
+		if ( self::event_has_gallery( $event_id ) && true !== $this->is_editor_mode && empty( $atts['edit_mode'] ) ) {
+
+			return '';
+		}
 
 		$html = $this->get_thumbnail($event_id,$atts['image_width'],$atts['image_height']);
 

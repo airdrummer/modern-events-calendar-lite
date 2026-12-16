@@ -911,7 +911,7 @@ Cluster.prototype.getBounds = function() {
  * Removes the cluster
  */
 Cluster.prototype.remove = function() {
-  this.clusterIcon_.remove();
+  this.clusterIcon_.removeClusterIcon();
   this.markers_.length = 0;
   delete this.markers_;
 };
@@ -1152,7 +1152,7 @@ ClusterIcon.prototype.show = function() {
 /**
  * Remove the icon from the map
  */
-ClusterIcon.prototype.remove = function() {
+ClusterIcon.prototype.removeClusterIcon = function() {
   this.setMap(null);
 };
 

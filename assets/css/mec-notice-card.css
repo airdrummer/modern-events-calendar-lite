@@ -1,0 +1,145 @@
+/* Same look as the dashboard announcement card (.mec-intro-notice): card
+   surface, 1px ring, 14px radius, cyan tag. */
+body.wp-admin .notice.mec-intro-notice--marketing {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    box-sizing: border-box;
+    margin: 16px 20px 16px 2px;
+    padding: 20px 46px 20px 24px;
+    border: 0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #E7E9EE;
+    color: #4A4F5C;
+    font-size: 12.5px;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__img {
+    flex: 0 0 240px;
+    width: 240px;
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__img img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__body {
+    flex: 1;
+    min-width: 0;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__tag {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0 10px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #EEF6FF;
+    color: #00BEEB;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing h2 {
+    margin: 0 0 6px;
+    padding: 0;
+    color: #1C1E2F;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing :is(p, .mec-intro-notice__content) {
+    margin: 0;
+    padding: 0;
+    color: #4A4F5C;
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__content > * + * {
+    margin-top: 8px;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__content a:not(.wp-block-button__link) {
+    color: #007BA3;
+    font-weight: 600;
+}
+
+/* buttons the remote content brings (Gutenberg buttons / plain links styled as
+   buttons): the dashboard btn-pri look */
+body.wp-admin .notice.mec-intro-notice--marketing .wp-block-button {
+    margin: 12px 0 0;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .wp-block-button__link {
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: #00BEEB;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .wp-block-button__link:is(:hover, :focus) {
+    background: #00BEEB;
+    color: #fff;
+    filter: brightness(.94);
+}
+
+body.wp-admin .notice.mec-intro-notice--marketing .notice-dismiss {
+    top: 8px;
+    inset-inline-end: 8px;
+    inset-inline-start: auto;
+}
+
+@media (max-width: 782px) {
+    body.wp-admin .notice.mec-intro-notice--marketing {
+        flex-wrap: wrap;
+    }
+
+    body.wp-admin .notice.mec-intro-notice--marketing .mec-intro-notice__img {
+        display: none;
+    }
+}
+
+body.wp-admin.mec-admin-dark-mode:is(.toplevel_page_mec-intro, [class*="m-e-calendar_page_"], [class*="post-type-mec"], [class*="taxonomy-mec_"]) .notice.mec-intro-notice--marketing {
+    background: #1F1F1F;
+    box-shadow: inset 0 0 0 1px #353535;
+    color: #C3C7C9;
+}
+
+body.wp-admin.mec-admin-dark-mode:is(.toplevel_page_mec-intro, [class*="m-e-calendar_page_"], [class*="post-type-mec"], [class*="taxonomy-mec_"]) .notice.mec-intro-notice--marketing h2 {
+    color: #F4F6F7;
+}
+
+body.wp-admin.mec-admin-dark-mode:is(.toplevel_page_mec-intro, [class*="m-e-calendar_page_"], [class*="post-type-mec"], [class*="taxonomy-mec_"]) .notice.mec-intro-notice--marketing :is(p, .mec-intro-notice__content) {
+    color: #C3C7C9;
+}
+
+body.wp-admin.mec-admin-dark-mode:is(.toplevel_page_mec-intro, [class*="m-e-calendar_page_"], [class*="post-type-mec"], [class*="taxonomy-mec_"]) .notice.mec-intro-notice--marketing .mec-intro-notice__tag {
+    background: rgba(0, 190, 235, .14);
+}
+
+body.wp-admin.mec-admin-dark-mode:is(.toplevel_page_mec-intro, [class*="m-e-calendar_page_"], [class*="post-type-mec"], [class*="taxonomy-mec_"]) .notice.mec-intro-notice--marketing .mec-intro-notice__content a:not(.wp-block-button__link) {
+    color: #7CD8F2;
+}

@@ -390,6 +390,12 @@ class Attendees {
                                         <?php
                                             $ticket_price = $bookClass->get_ticket_price_label($ticket, current_time('Y-m-d'), $event_id, $occurrence);
                                             $ticket_price = apply_filters('mec_filter_ticket_price_label', $ticket_price, $ticket, $event_id, $bookClass);
+
+                                            // Fallback: if label is empty, render numeric price (same as the tickets step)
+                                            if(trim((string) $ticket_price) === '')
+                                            {
+                                                $ticket_price = \MEC\Base::get_main()->render_price($bookClass->get_ticket_price($ticket, current_time('Y-m-d'), $event_id, $occurrence), $requested_event_id);
+                                            }
                                         ?>
                                         <div class="mec-ticket-price-wrapper">
                                             <span class="mec-ticket-price-label"><?php echo esc_html__('Subtotal', 'modern-events-calendar-lite'); ?></span>

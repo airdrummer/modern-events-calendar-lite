@@ -178,7 +178,7 @@ class MEC_feature_speakers extends MEC_base
             <td>
                 <input type="number" placeholder="<?php esc_attr_e('Index. Used for sorting.', 'modern-events-calendar-lite'); ?>"
                        name="mec_index" id="mec_index" value="<?php echo esc_attr($index); ?>" min="0" step="0.01"/>
-                <p class="description"><?php esc_html_e('Lower numbers appears first.'); ?></p>
+                <p class="description"><?php esc_html_e('Lower numbers appear first.', 'modern-events-calendar-lite'); ?></p>
             </td>
         </tr>
         <tr class="form-field">
@@ -273,7 +273,7 @@ class MEC_feature_speakers extends MEC_base
             <label for="mec_index"><?php esc_html_e('Index', 'modern-events-calendar-lite'); ?></label>
             <input type="number" name="mec_index" placeholder="<?php esc_attr_e('Index. Used for sorting.', 'modern-events-calendar-lite'); ?>"
                    id="mec_index" value="99" min="1" step="0.01"/>
-            <p class="description"><?php esc_html_e('Lower numbers appears first.'); ?></p>
+            <p class="description"><?php esc_html_e('Lower numbers appear first.', 'modern-events-calendar-lite'); ?></p>
         </div>
         <div class="form-field">
             <label for="mec_facebook"><?php esc_html_e('Facebook Page', 'modern-events-calendar-lite'); ?></label>

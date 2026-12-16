@@ -78,7 +78,7 @@ $mec_is_onboarding = ((int) $user_post_count === 0);
 // entry file is mec.php (bugfix: a hand-built path to
 // modern-events-calendar.php never matched, so the chip stayed green
 // forever). MEC_ABSPATH points at the plugin root, so this is depth-proof.
-$mec_plugin_basename = plugin_basename(MEC_ABSPATH . 'mec.php');
+$mec_plugin_basename = plugin_basename(MEC_ABSPATH . ($this->isProBuild() ? 'mec.php' : 'modern-events-calendar-lite.php'));
 $mec_updates_transient = get_site_transient('update_plugins');
 $mec_update_available = is_object($mec_updates_transient) && isset($mec_updates_transient->response[$mec_plugin_basename]);
 
@@ -125,6 +125,11 @@ $mec_token_exp = ($mec_license_token && class_exists('MEC_license')) ? MEC_licen
 // non-null exactly for limited, non-partner tokens - the real offline
 // population - so that is the whole condition.
 $mec_is_offline_licensed = $mec_license_token && $mec_token_exp !== null;
+
+// A staging/dev site activated with the customer's own purchase code: a 30-day
+// grant that costs no activation slot and is renewed by activating again. Not
+// an offline token, so it gets its own notice.
+$mec_staging_exp = ($mec_license_token && class_exists('MEC_license')) ? MEC_license::instance()->staging_expiry() : null;
 $mec_license_active = $mec_license_token || is_array($mec_partner);
 
 // IA-01 (v2): the Lite upsell is dismissible per user, but only for 30
@@ -300,13 +305,10 @@ $mec_show_upsell = !$mec_upsell_dismissed_at || (time() - $mec_upsell_dismissed_
                         <?php esc_html_e('License Activation', 'modern-events-calendar-lite'); ?>
                     </h2>
                         <div class="w-box-content">
-                            <div class="mec-notice mec-notice--success">
-                                <div class="mec-notice-accent"></div>
-                                <div class="mec-notice-body">
-                                    <h3 class="mec-notice-title"><?php esc_html_e('Network license', 'modern-events-calendar-lite'); ?></h3>
-                                    <p class="mec-notice-text"><?php esc_html_e('MEC Pro is licensed by your network, so no purchase code is needed on this site.', 'modern-events-calendar-lite'); ?></p>
-                                </div>
-                            </div>
+                            <?php
+                            include_once plugin_dir_path(__FILE__) . 'dashboard-licensebanner.php';
+                            echo mec_license_banner('ok', '', __('Network license', 'modern-events-calendar-lite'), esc_html__('MEC Pro is licensed by your network, so no purchase code is needed on this site.', 'modern-events-calendar-lite'));
+                            ?>
                             <?php if (has_action('addons_activation')) include plugin_dir_path(__FILE__) . 'dashboard-addonstoggle.php'; ?>
                         </div>
                 </div>
@@ -321,13 +323,10 @@ $mec_show_upsell = !$mec_upsell_dismissed_at || (time() - $mec_upsell_dismissed_
                         <?php esc_html_e('License Activation', 'modern-events-calendar-lite'); ?>
                     </h2>
                     <div class="w-box-content">
-                        <div class="mec-notice mec-notice--warning">
-                            <div class="mec-notice-accent"></div>
-                            <div class="mec-notice-body">
-                                <h3 class="mec-notice-title"><?php esc_html_e('Network license', 'modern-events-calendar-lite'); ?></h3>
-                                <p class="mec-notice-text"><?php esc_html_e('MEC Pro is not activated on this network yet. Activate the license on the main site - every site in the network is covered by that one activation.', 'modern-events-calendar-lite'); ?></p>
-                            </div>
-                        </div>
+                        <?php
+                        include_once plugin_dir_path(__FILE__) . 'dashboard-licensebanner.php';
+                        echo mec_license_banner('warn', '', __('Network license', 'modern-events-calendar-lite'), esc_html__('MEC Pro is not activated on this network yet. Activate the license on the main site - every site in the network is covered by that one activation.', 'modern-events-calendar-lite'));
+                        ?>
                     </div>
                 </div>
 
@@ -344,10 +343,10 @@ $mec_show_upsell = !$mec_upsell_dismissed_at || (time() - $mec_upsell_dismissed_
             // Pro is ramping down - that state gets an explicit warning bar.
             else: ?>
                 <?php if (!empty($product_license)): ?>
-                    <div class="mec-licensebar mec-licensebar--warn" role="alert">
-                        <span class="mec-licensebar__dot" aria-hidden="true"></span>
-                        <span class="mec-licensebar__text"><?php esc_html_e('Your purchase code is saved but not activated - Pro features will keep winding down until you activate the license.', 'modern-events-calendar-lite'); ?></span>
-                    </div>
+                    <?php
+                    include_once plugin_dir_path(__FILE__) . 'dashboard-licensebanner.php';
+                    echo mec_license_banner('warn', '', __('License not activated', 'modern-events-calendar-lite'), esc_html__('Your purchase code is saved but not activated - Pro features will keep winding down until you activate the license.', 'modern-events-calendar-lite'));
+                    ?>
                 <?php endif; ?>
                 <?php include plugin_dir_path(__FILE__) . 'dashboard-licensebox.php'; ?>
             <?php endif; ?>
@@ -360,7 +359,7 @@ $mec_show_upsell = !$mec_upsell_dismissed_at || (time() - $mec_upsell_dismissed_
             <div class="mec-intro-notice mec-intro-notice--upsell" id="mecIntroUpsell">
                 <button type="button" class="mec-upsell-close" aria-label="<?php echo esc_attr__('Hide this for 30 days', 'modern-events-calendar-lite'); ?>"><i class="mec-sl-close" aria-hidden="true"></i></button>
                 <div class="mec-intro-notice__body">
-                    <span class="mec-intro-notice__tag"><?php esc_html_e('Lite', 'modern-events-calendar-lite'); ?></span>
+                    <span class="mec-intro-notice__tag"><?php esc_html_e("You're on Lite", 'modern-events-calendar-lite'); ?></span>
                     <?php if (!$mec_is_onboarding): ?>
                         <p>
                             <?php printf(
@@ -374,33 +373,11 @@ $mec_show_upsell = !$mec_upsell_dismissed_at || (time() - $mec_upsell_dismissed_
                         </p>
                     <?php endif; ?>
                     <div class="info-msg-coupon"></div>
-                    <div class="socialfollow">
-                        <?php
-                        // A-02: icon-only links are announced as "link, link,
-                        // link..." by screen readers - every one needs its
-                        // accessible name. Twitter is labeled for X, the rebranded
-                        // name; the URL redirects on its own.
-                        ?>
-                        <a target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/WebnusCo/" class="facebook" aria-label="<?php echo esc_attr__('Webnus on Facebook', 'modern-events-calendar-lite'); ?>">
-                            <i class="mec-sl-social-facebook" aria-hidden="true"></i>
-                        </a>
-                        <a target="_blank" rel="noopener noreferrer" href="https://twitter.com/webnus" class="twitter" aria-label="<?php echo esc_attr__('Webnus on X (Twitter)', 'modern-events-calendar-lite'); ?>">
-                            <i class="mec-sl-social-twitter" aria-hidden="true"></i>
-                        </a>
-                        <a target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/webnus/" class="instagram" aria-label="<?php echo esc_attr__('Webnus on Instagram', 'modern-events-calendar-lite'); ?>">
-                            <i class="mec-sl-social-instagram" aria-hidden="true"></i>
-                        </a>
-                        <a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/channel/UCmQ-VeVK7nLR3bGpAkSYB1Q" class="youtube" aria-label="<?php echo esc_attr__('Webnus on YouTube', 'modern-events-calendar-lite'); ?>">
-                            <i class="mec-sl-social-youtube" aria-hidden="true"></i>
-                        </a>
-                        <a target="_blank" rel="noopener noreferrer" href="https://dribbble.com/Webnus" class="dribbble" aria-label="<?php echo esc_attr__('Webnus on Dribbble', 'modern-events-calendar-lite'); ?>">
-                            <i class="mec-sl-social-dribbble" aria-hidden="true"></i>
-                        </a>
-                    </div>
+                    <?php // The call to action sits under the copy it belongs to (it used to float at the card's far edge). ?>
+                    <a class="mec-intro-btn" href="<?php echo esc_url($this->get_pro_link()); ?>" target="_blank" rel="noopener noreferrer">
+                        <?php esc_html_e('Go Premium', 'modern-events-calendar-lite'); ?>
+                    </a>
                 </div>
-                <a class="mec-intro-btn" href="<?php echo esc_url($this->get_pro_link()); ?>" target="_blank" rel="noopener noreferrer">
-                    <?php esc_html_e('Go Premium', 'modern-events-calendar-lite'); ?>
-                </a>
             </div>
             <script>
                 (function () {

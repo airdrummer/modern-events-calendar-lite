@@ -1,217 +1,82 @@
-body.m-e-calendar_page_MEC-ai {
-    background: #fff
+/* =====================================================================
+   MEC AI  (admin.php?page=MEC-ai + the "AI Mode" dialog of the event editor)
+   -------------------------------------------------------------------------
+   The page is a .mec-ds screen like Support / Addons / Go Pro: numbered
+   .sec sections, .ds-card surfaces, .btn buttons, .banner notices, .tag
+   pills - all from backend-refinements.css section 27. This file only adds
+   what the design system does not have: the task picker, the brief card,
+   Settings-style fields (30.7) and the review rows that mec-ai.js renders.
+   Every color reads a --ms-* token, so dark mode follows the 27.15 swap.
+   Markup: app/features/mec/ai*.php   Behaviour: assets/js/mec-ai.js
+   ===================================================================== */
+
+/* tokens the design system keeps on body.mec-ds-settings: restated for
+   the dialog (event editor) and the icon picker, which live elsewhere */
+.mec-ds.mec-ai,
+.mec-ai-dialog,
+.mec-ai-icon-picker {
+    --mec-lime: #00E68C;
+    --mec-lime-hover: #00CF7D;
+    --mec-cyan-tint: #E7FBFE;
+    --brand-dark: #007BA3;
+    --ms-blue: #00BEEB;
+    --ms-ok-line: #D1FADF;
+    --ms-warn-line: #FEF0C7;
+    --ms-bad-line: #FEE4E2;
 }
 
-:root {
-    --mec-ai-accent: #008aff;
-    --mec-ai-accent-hover: #0072d6;
-    --mec-ai-accent-ink: #006fd6;
-    --mec-ai-eyebrow: #07bbe9;
-    --mec-ai-accent-soft: #f7fbff;
-    --mec-ai-accent-soft-2: rgba(0, 138, 255, .07);
-    --mec-ai-accent-border: #cfe0f4;
-    --mec-ai-accent-border-strong: #9cc8f2;
-    --mec-ai-text: #2c3338;
-    --mec-ai-text-2: #7a868d;
-    --mec-ai-text-3: #9aa4aa;
-    --mec-ai-border: #e3e5e7;
-    --mec-ai-border-soft: #edf1f4;
-    --mec-ai-input-border: #e3e5e7;
-    --mec-ai-card-bg: #fff;
-    --mec-ai-panel-bg: #f7fbff;
-    --mec-ai-ok: #1d9e5f;
-    --mec-ai-ok-bg: #e9f9f1;
-    --mec-ai-ok-border: #bfe8d4;
-    --mec-ai-warn: #9d6d20;
-    --mec-ai-warn-bg: #fffaf0;
-    --mec-ai-warn-border: #eed6a9;
-    --mec-ai-err: #c0392b;
-    --mec-ai-err-bg: #fdf0f0;
-    --mec-ai-err-border: #f3c8d2;
-    --mec-ai-focus: 0 0 0 3px rgba(0, 138, 255, .18);
-    --mec-ai-r-card: 15px;
-    --mec-ai-r-panel: 12px;
-    --mec-ai-r-btn: 9px;
-    --mec-ai-r-input: 8px;
+.mec-admin-dark-mode .mec-ds.mec-ai,
+.mec-admin-dark-mode .mec-ai-dialog,
+.mec-admin-dark-mode .mec-ai-icon-picker {
+    --mec-cyan-tint: rgba(0, 190, 235, .14);
+    --brand-dark: #7CD8F2;
+    --ms-ok-bg: rgba(18, 183, 106, .14);
+    --ms-warn-bg: rgba(247, 144, 9, .13);
+    --ms-bad-bg: rgba(217, 45, 32, .14);
+    --ms-ok-line: rgba(18, 183, 106, .35);
+    --ms-warn-line: rgba(247, 144, 9, .35);
+    --ms-bad-line: rgba(217, 45, 32, .4);
 }
 
-.mec-admin-dark-mode {
-    --mec-ai-accent: #008aff;
-    --mec-ai-accent-hover: #0072d6;
-    --mec-ai-accent-ink: #3ed0f2;
-    --mec-ai-eyebrow: #22c7ee;
-    --mec-ai-accent-soft: #1d2429;
-    --mec-ai-accent-soft-2: rgba(0, 138, 255, .12);
-    --mec-ai-accent-border: #2b4d59;
-    --mec-ai-accent-border-strong: #35708a;
-    --mec-ai-text: #f4f6f7;
-    --mec-ai-text-2: #b5bec4;
-    --mec-ai-text-3: #8b959c;
-    --mec-ai-border: #3b4248;
-    --mec-ai-border-soft: #333a3f;
-    --mec-ai-input-border: #3b4248;
-    --mec-ai-card-bg: #252a2e;
-    --mec-ai-panel-bg: #1d2429;
-    --mec-ai-ok: #7fd8a0;
-    --mec-ai-ok-bg: #15301f;
-    --mec-ai-ok-border: #22503a;
-    --mec-ai-warn: #e2b45c;
-    --mec-ai-warn-bg: #33270f;
-    --mec-ai-warn-border: #5c4718;
-    --mec-ai-err: #ef8ba1;
-    --mec-ai-err-bg: #3a1520;
-    --mec-ai-err-border: #6e2a3c;
-    --mec-ai-focus: 0 0 0 3px rgba(62, 208, 242, .2);
+.mec-ai-runner [hidden],
+.mec-ai-icon-picker [hidden] {
+    display: none !important;
 }
 
-.mec-ai-page {
-    color: var(--mec-ai-text)
-}
-
-.mec-ai-page .w-box {
+.mec-ai-runner *,
+.mec-ai-runner *::before,
+.mec-ai-runner *::after {
     box-sizing: border-box;
-    min-height: 0;
-    padding: 0;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-card);
-    background: var(--mec-ai-card-bg);
-    box-shadow: none
 }
 
-.mec-ai-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 26px;
-    align-items: start
+/* first section sits right under the page head */
+.mec-ai .mec-ai-sec-tasks {
+    margin-top: 4px;
 }
 
-.mec-ai-page a:focus-visible,
-.mec-ai-page button:focus-visible,
-.mec-ai-page input:focus-visible,
-.mec-ai-page select:focus-visible,
-.mec-ai-page textarea:focus-visible,
-.mec-ai-page summary:focus-visible {
-    outline: 2px solid #006fd6;
-    outline-offset: 2px;
+.mec-ai .sec-h .hint {
+    margin-inline-start: auto;
 }
 
-.mec-admin-dark-mode .mec-ai-page a:focus-visible,
-.mec-admin-dark-mode .mec-ai-page button:focus-visible,
-.mec-admin-dark-mode .mec-ai-page input:focus-visible,
-.mec-admin-dark-mode .mec-ai-page select:focus-visible,
-.mec-admin-dark-mode .mec-ai-page textarea:focus-visible,
-.mec-admin-dark-mode .mec-ai-page summary:focus-visible {
-    outline-color: #3ed0f2;
+/* --- 1. task picker --------------------------------------------------------
+   Cards are .ds-card surfaces with the Support .ic tile; the radio is the
+   Settings radio (22px, cyan->lime when on) and the checked card takes the
+   Settings chip state (cyan tint + cyan hairline). */
+.mec-ai-task-group+.mec-ai-task-group {
+    margin-top: 22px;
 }
 
-.mec-ai-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    color: var(--mec-ai-eyebrow);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .12em;
-    line-height: 1.2;
-    text-transform: uppercase
-}
-
-.mec-ai-eyebrow .mec-ai-step-num {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: 50%;
-    background: var(--mec-ai-accent-soft);
-    color: #5b6b7c;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0
-}
-
-.mec-admin-dark-mode .mec-ai-eyebrow .mec-ai-step-num {
-    color: #b5bec4
-}
-
-.mec-ai-eyebrow i {
-    font-size: 14px
-}
-
-.mec-ai-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 26px 28px 0
-}
-
-.mec-ai-card-head h2 {
-    margin: 0;
-    color: var(--mec-ai-text);
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 1.3
-}
-
-.mec-ai-card-body {
-    padding: 14px 28px 26px
-}
-
-.mec-ai-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: rgba(0, 111, 214, .09);
-    color: var(--mec-ai-accent-ink);
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase
-}
-
-.mec-admin-dark-mode .mec-ai-badge {
-    background: rgba(0, 190, 235, .18);
-    color: #3ed0f2
-}
-
-.mec-ai-badge i {
-    font-size: 13px
-}
-
-.mec-ai-step+.mec-ai-step {
-    margin-top: 26px;
-    padding-top: 26px;
-    border-top: 1px solid var(--mec-ai-border-soft)
-}
-
-.mec-ai-step-head {
-    display: grid;
-    gap: 5px
-}
-
-.mec-ai-step-head h2 {
-    margin: 2px 0 0;
-    color: var(--mec-ai-text);
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 1.35
-}
-
-.mec-ai-step-head p {
-    margin: 0;
-    color: var(--mec-ai-text-2);
+.mec-ai-task-group h3 {
+    margin: 0 0 10px;
+    color: var(--ms-muted);
     font-size: 13px;
-    line-height: 1.5
+    font-weight: 600;
 }
 
 .mec-ai-task-cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    margin-top: 16px
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
 }
 
 .mec-ai-task-choice {
@@ -219,1401 +84,1724 @@ body.m-e-calendar_page_MEC-ai {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 14px 16px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-card-bg);
+    margin: 0;
+    padding: 16px 48px 16px 16px;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
+    color: var(--ms-text);
     cursor: pointer;
-    transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease
+    transition: box-shadow .2s, transform .2s, background .2s;
 }
 
 .mec-ai-task-choice:hover {
-    border-color: var(--mec-ai-accent-border-strong)
+    box-shadow: var(--ms-lift);
+    transform: translateY(-1px);
 }
 
 .mec-ai-task-choice.is-active,
 .mec-ai-task-choice:has(input:checked) {
-    border-color: var(--mec-ai-accent);
-    background: var(--mec-ai-accent-soft);
-    box-shadow: 0 0 0 3px rgba(0, 190, 235, .14)
+    background: var(--mec-cyan-tint);
+    box-shadow: inset 0 0 0 1px rgba(0, 190, 235, .6), 0 0 0 1px rgba(0, 190, 235, .35);
+    transform: none;
 }
 
-.mec-ai-task-choice>input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-    margin: 0
+.mec-ai-task-choice .ic {
+    flex: none;
+    margin: 0;
+    font-size: 17px;
+    transition: background .2s, color .2s;
 }
 
-.mec-ai-task-choice:focus-within {
-    outline: none;
-    box-shadow: var(--mec-ai-focus)
-}
-
-.mec-ai-task-choice input:focus-visible {
-    outline: none
-}
-
-.mec-ai-task-radio {
-    display: grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    flex: 0 0 16px;
-    margin-top: 2px;
-    border: 1px solid var(--mec-ai-input-border);
-    border-radius: 50%;
-    background: var(--mec-ai-card-bg);
-    transition: border-color .16s ease
-}
-
-.mec-ai-task-choice.is-active .mec-ai-task-radio,
-.mec-ai-task-choice:has(input:checked) .mec-ai-task-radio {
-    border-color: var(--mec-ai-accent)
-}
-
-.mec-ai-task-choice.is-active .mec-ai-task-radio::after,
-.mec-ai-task-choice:has(input:checked) .mec-ai-task-radio::after {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--mec-ai-accent)
+.mec-ai-task-choice.is-active .ic,
+.mec-ai-task-choice:has(input:checked) .ic {
+    background: var(--ms-blue);
+    color: #fff;
 }
 
 .mec-ai-task-body {
-    display: grid;
-    gap: 2px
+    display: block;
+    min-width: 0;
 }
 
 .mec-ai-task-body strong {
-    color: var(--mec-ai-text);
-    font-size: 13.5px;
+    display: block;
+    color: var(--ms-ink);
+    font-size: 14px;
     font-weight: 600;
-    line-height: 1.4
+    line-height: 1.35;
 }
 
 .mec-ai-task-body small {
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    line-height: 1.45
-}
-
-.mec-ai-task-chip {
-    position: absolute;
-    top: 10px;
-    inset-inline-end: 10px;
-    padding: 2px 8px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: 999px;
-    background: var(--mec-ai-accent-soft);
-    color: var(--mec-ai-text-2);
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase
-}
-
-.mec-ai-task-note {
-    margin: 10px 0 0;
-    color: var(--mec-ai-text-2);
+    display: block;
+    margin-top: 3px;
+    color: var(--ms-muted);
     font-size: 12.5px;
-    line-height: 1.5
+    line-height: 1.5;
+}
+
+.mec-ai-task-body .tag {
+    margin-top: 8px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+}
+
+.mec-ai-task-choice.is-soon:not(.is-active) {
+    background: var(--ms-soft);
+}
+
+/* the Settings radio */
+.mec-ai-task-choice input[type="radio"] {
+    position: absolute;
+    top: 16px;
+    inset-inline-end: 16px;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    margin: 0;
+    padding: 0;
+    border: 1.5px solid var(--ms-line-2);
+    border-radius: 50%;
+    background: var(--ms-card);
+    box-shadow: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background .16s ease, border-color .16s ease;
+}
+
+.mec-ai-task-choice:hover input[type="radio"] {
+    border-color: var(--ms-blue);
+}
+
+.mec-ai-task-choice input[type="radio"]:checked {
+    border-color: transparent;
+    background: linear-gradient(135deg, #00BEEB, #00E68C);
+}
+
+.mec-ai-task-choice input[type="radio"]:checked::before {
+    content: "";
+    display: block;
+    width: 8px;
+    height: 8px;
+    margin: 5.5px auto;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.mec-ai-task-choice input[type="radio"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 190, 235, .3);
+}
+
+/* --- 2. brief card ---------------------------------------------------------- */
+.mec-ds .mec-ai-brief {
+    padding: 0;
+    overflow: hidden;
+}
+
+.mec-ai-brief>.mec-ai-task-panel {
+    padding: 20px;
 }
 
 .mec-ai-prompt-row {
     display: grid;
-    gap: 8px;
-    margin: 16px 0 20px
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: stretch;
 }
 
-.mec-ai-prompt-row>label {
+/* the brief box grows with the tips column beside it */
+.mec-ai-prompt-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.mec-ai-runner .mec-ai-prompt-content textarea {
+    flex: 1 1 auto;
+    min-height: 150px;
+}
+
+.mec-ai-prompt-help {
+    align-self: start;
+}
+
+.mec-ai-prompt-row:not(:has(.mec-ai-prompt-help)) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Settings field label */
+.mec-ai-prompt-content label,
+.mec-ai-category-tool-row label>span,
+.mec-ai-color-field>span,
+.mec-ai-taxonomy-field-grid label>span,
+.mec-ai-event-editor-field>span,
+.mec-ai-taxonomy-image label>span {
     display: block;
-    margin: 0;
-    color: var(--mec-ai-text);
+    margin: 0 0 7px;
+    color: var(--ms-ink);
+    font-size: 13px;
     font-weight: 600;
-    font-size: 13px
-}
-
-.mec-ai-prompt-content textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 180px;
-    padding: 10px 12px;
-    border: 1px solid var(--mec-ai-input-border);
-    border-radius: var(--mec-ai-r-input);
-    background: var(--mec-ai-card-bg);
-    color: var(--mec-ai-text);
-    font-size: 13.5px;
-    line-height: 1.6;
-    box-shadow: none;
-    resize: vertical;
-    transition: border-color .16s ease
-}
-
-.mec-ai-prompt-content textarea:focus {
-    outline: none;
-    border-color: var(--mec-ai-accent)
+    line-height: 1.35;
 }
 
 .mec-ai-required {
     margin-inline-start: 3px;
-    color: var(--mec-ai-err)
+    color: var(--ms-bad);
 }
 
+/* brief tips: an info card */
 .mec-ai-prompt-help {
-    margin-top: 12px;
-    padding: 13px 15px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: 9px;
-    background: var(--mec-ai-panel-bg);
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    line-height: 1.55
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--ms-soft);
+    color: var(--ms-text);
+    font-size: 13px;
+    line-height: 1.65;
 }
 
-.mec-ai-prompt-help strong {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--mec-ai-accent-ink);
-    font-size: 12px
+.mec-ai-prompt-help strong,
+.mec-ai-prompt-help summary {
+    display: block;
+    color: var(--ms-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.mec-ai-prompt-help summary {
+    cursor: pointer;
 }
 
 .mec-ai-prompt-help ul {
-    margin: 7px 0 0;
-    margin-inline-start: 18px;
-    list-style: disc
+    margin: 8px 0 0;
+    padding-inline-start: 18px;
+    list-style: disc;
 }
 
 .mec-ai-prompt-help li {
-    margin: 3px 0
+    margin: 0 0 4px;
 }
 
+.mec-ai-prompt-help li::marker {
+    color: var(--ms-blue);
+}
+
+/* footer of the brief card / the review sections */
 .mec-ai-submit-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 22px;
-    margin-top: 12px;
-    padding: 18px 20px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-panel-bg)
-}
-
-.mec-ai-submit-row>div {
-    display: grid;
-    gap: 4px
+    gap: 16px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--ms-line);
 }
 
 .mec-ai-submit-row strong {
-    color: var(--mec-ai-text);
-    font-size: 14px
+    display: block;
+    color: var(--ms-ink);
+    font-size: 13.5px;
+    font-weight: 600;
 }
 
 .mec-ai-submit-row span {
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    line-height: 1.45
+    display: block;
+    margin-top: 2px;
+    color: var(--ms-muted);
+    font-size: 12.5px;
+}
+
+/* Discard / Regenerate / Create */
+.mec-ai-apply-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* auto-scroll lands below the WP admin bar (32px, 46px on phones) */
+.mec-ai-runner .sec,
+.mec-ai-runner .mec-ai-task-panel {
+    scroll-margin-top: 52px;
+}
+
+.mec-ai-compact .sec,
+.mec-ai-compact .mec-ai-task-panel {
+    scroll-margin-top: 12px;
 }
 
 .mec-ai-apply-row {
-    margin-top: 18px
+    margin-top: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
 }
 
-.mec-ai-page .mec-ai-submit {
-    display: inline-flex !important;
+/* --- fields: the Settings controls (section 30.7) ---------------------------- */
+.mec-ai-runner :is(input[type="text"], input[type="url"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], select, textarea),
+.mec-ai-icon-picker input[type="search"] {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-height: 38px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background-color: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line-2);
+    color: var(--ms-ink);
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.4;
+    transition: box-shadow .15s ease;
+}
+
+.mec-ai-runner textarea:not(.mec-ai-inline-text) {
+    padding: 10px 12px;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+.mec-ai-runner select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: 34px;
+    background-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27m7%2010%205%205%205-5%27%20fill%3D%27none%27%20stroke%3D%27%2380858F%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E");
+    background-position: right 10px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+    cursor: pointer;
+}
+
+.mec-ai-runner ::placeholder,
+.mec-ai-icon-picker ::placeholder {
+    color: #9AA4AA;
+}
+
+.mec-ai-runner :is(input, select, textarea):focus,
+.mec-ai-icon-picker input[type="search"]:focus {
+    outline: none;
+    border-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--ms-blue);
+}
+
+.mec-ai-runner input.is-invalid,
+.mec-ai-runner input.is-invalid:focus {
+    box-shadow: inset 0 0 0 2px var(--ms-bad);
+}
+
+.mec-ai-runner :is(input, select, textarea):disabled {
+    background-color: var(--ms-soft);
+    color: var(--ms-muted);
+    cursor: not-allowed;
+}
+
+/* Settings checkbox */
+.mec-ai-runner input[type="checkbox"] {
+    position: relative;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    margin: 0;
+    padding: 0;
+    border: 1.5px solid var(--ms-line-2);
+    border-radius: 6px;
+    background: var(--ms-card);
+    box-shadow: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background .16s ease, border-color .16s ease;
+}
+
+.mec-ai-runner input[type="checkbox"]:hover:not(:disabled) {
+    border-color: var(--ms-blue);
+}
+
+.mec-ai-runner input[type="checkbox"]:checked {
+    border-color: transparent;
+    background: linear-gradient(135deg, #00BEEB, #00E68C);
+}
+
+.mec-ai-runner input[type="checkbox"]:checked::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2022%2022%27%3E%3Cpath%20d%3D%27M6%2011.5l3.2%203.2L16%207.8%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%272.2%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
+}
+
+.mec-ai-runner input[type="checkbox"]:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* --- buttons ------------------------------------------------------------------
+   Generate = .btn-pri (cyan). Create = the Settings save button (lime). */
+.mec-ai-runner .btn i {
+    font-size: 11px;
+    line-height: 1;
+}
+
+.mec-ai-runner .btn.mec-ai-create-categories,
+.mec-ai-runner .btn.mec-ai-create-terms,
+.mec-ai-runner .btn.mec-ai-create-event {
+    background: var(--mec-lime);
+    color: #0B2A1C;
+    font-weight: 700;
+    box-shadow: 0 4px 12px -6px rgba(0, 230, 140, .8);
+}
+
+.mec-ai-runner .btn.mec-ai-create-categories:hover,
+.mec-ai-runner .btn.mec-ai-create-terms:hover,
+.mec-ai-runner .btn.mec-ai-create-event:hover {
+    background: var(--mec-lime-hover);
+    color: #0B2A1C;
+}
+
+.mec-ai-runner .btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.mec-ai-runner .btn.is-loading,
+body .mec-ai-runner .button.is-loading {
+    cursor: progress;
+}
+
+.mec-ai-runner .btn.is-loading::after,
+body .mec-ai-runner .button.is-loading::after {
+    content: "";
+    width: 13px;
+    height: 13px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: mec-ai-spin .7s linear infinite;
+}
+
+@keyframes mec-ai-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* WP .button inside the runner (icon picker, image actions) = .btn-sec */
+body .mec-ai-runner .button,
+body .mec-ai-runner .button:hover,
+body .mec-ai-runner .button:focus {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 40px !important;
-    padding: 0 22px !important;
-    border: 1px solid transparent !important;
-    border-radius: var(--mec-ai-r-btn) !important;
-    background: var(--mec-ai-accent) !important;
-    color: #fff !important;
-    box-shadow: none !important;
-    font-size: 12.5px !important;
-    font-weight: 600 !important;
-    letter-spacing: .3px !important;
-    text-shadow: none !important;
-    cursor: pointer;
-    transition: background .15s ease, border-color .15s ease
-}
-
-.mec-ai-page .mec-ai-submit:hover,
-.mec-ai-page .mec-ai-submit:focus {
-    border-color: transparent !important;
-    background: var(--mec-ai-accent-hover) !important;
-    color: #fff !important;
-    box-shadow: none !important
-}
-
-.mec-ai-page .mec-ai-submit[disabled],
-.mec-ai-page .mec-ai-submit.is-loading {
-    opacity: .55;
-    cursor: not-allowed
-}
-
-.mec-ai-submit i {
-    font-size: 14px
-}
-
-/* Notices use the MEC unified notice system (backend-refinements.css §31,
-   tokens --mec-n-*): soft tint, 1px inset ring, 14px radius, no side accent,
-   no icon. Type -> --n-bg / --n-line; no type class = info. */
-.mec-ai-request-notice,
-.mec-ai-category-result,
-.mec-ai-event-warnings {
-    --n-bg: var(--mec-n-info-bg, #EEF6FF);
-    --n-line: var(--mec-n-info-line, #CBE2FF);
-    display: none;
-    box-sizing: border-box;
-    margin-top: 14px;
-    padding: 14px 16px;
+    min-height: 38px;
+    margin: 0;
+    padding: 0 14px;
     border: 0;
-    border-radius: 14px;
-    background: var(--n-bg);
-    box-shadow: inset 0 0 0 1px var(--n-line);
-    color: var(--mec-n-text, #4A4F5C);
+    border-radius: 9px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line-2);
+    color: var(--ms-ink);
+    font: inherit;
     font-size: 13px;
-    line-height: 1.65;
-    text-align: start;
-    white-space: pre-line;
-    overflow-wrap: anywhere
+    font-weight: 600;
+    line-height: 1;
+    text-shadow: none;
+    cursor: pointer;
 }
 
-.mec-ai-request-notice:not(:empty),
-.mec-ai-category-result:not(:empty),
-.mec-ai-event-warnings:not(:empty) {
-    display: block
+body .mec-ai-runner .button:hover {
+    background: var(--ms-soft);
+    box-shadow: inset 0 0 0 1px #BFC5CF;
 }
 
-.mec-ai-request-notice.is-success,
-.mec-ai-category-result.is-success {
-    --n-bg: var(--mec-n-success-bg, #ECFDF3);
-    --n-line: var(--mec-n-success-line, #D1FADF)
+body .mec-ai-runner .button:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--ms-line-2), 0 0 0 2px var(--ms-blue);
 }
 
-.mec-ai-request-notice.is-error,
-.mec-ai-category-result.is-error {
-    --n-bg: var(--mec-n-error-bg, #FEF3F2);
-    --n-line: var(--mec-n-error-line, #FEE4E2)
+body .mec-ai-runner .button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
 }
 
-.mec-ai-event-warnings {
-    --n-bg: var(--mec-n-warning-bg, #FFF8EB);
-    --n-line: var(--mec-n-warning-line, #FEF0C7);
-    margin-top: 10px
+/* --- notices: the .banner palette (27.5) ------------------------------------- */
+.mec-ai-request-notice:empty,
+.mec-ai-apply-notice:empty,
+.mec-ai-category-result:empty {
+    display: none;
+}
+
+.mec-ai-request-notice,
+.mec-ai-apply-notice,
+.mec-ai-category-result {
+    border-radius: 14px;
+    padding: 14px 18px;
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+.mec-ai-request-notice,
+.mec-ai-apply-notice {
+    margin-top: 14px;
+    font-weight: 500;
 }
 
 .mec-ai-category-result {
-    margin-top: 18px
+    margin-top: 24px;
+    color: var(--ms-text);
 }
 
-.mec-ai-request-notice :is(p, li),
-.mec-ai-category-result :is(p, li),
-.mec-ai-event-warnings :is(p, li) {
-    margin: 0;
-    color: var(--mec-n-text, #4A4F5C);
+/* generating: what is happening, elapsed time, Cancel */
+.mec-ai-request-notice.is-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    background: var(--mec-cyan-tint);
+    box-shadow: inset 0 0 0 1px rgba(0, 190, 235, .35);
+    color: var(--ms-ink);
+}
+
+.mec-ai-request-notice.is-progress::before {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--ms-blue);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: mec-ai-spin .7s linear infinite;
+}
+
+.mec-ai-progress-time {
+    color: var(--ms-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.mec-ds .mec-ai-progress-cancel {
+    margin-inline-start: auto;
+    padding: 4px 10px;
+    border-radius: 8px;
+    color: var(--ms-ink);
     font-size: 13px;
-    line-height: 1.65
+    font-weight: 600;
 }
 
-.mec-ai-request-notice :is(p, li)+:is(p, li),
-.mec-ai-category-result :is(p, li)+:is(p, li),
-.mec-ai-event-warnings :is(p, li)+:is(p, li) {
-    margin-top: 6px
+.mec-ds .mec-ai-progress-cancel:hover {
+    background: rgba(0, 190, 235, .12);
 }
 
-.mec-ai-request-notice strong,
+.mec-ai-request-notice.is-success,
+.mec-ai-apply-notice.is-success,
+.mec-ai-category-result.is-success {
+    background: var(--ms-ok-bg);
+    box-shadow: inset 0 0 0 1px var(--ms-ok-line);
+}
+
+.mec-ai-request-notice.is-error,
+.mec-ai-apply-notice.is-error,
+.mec-ai-category-result.is-error {
+    background: var(--ms-bad-bg);
+    box-shadow: inset 0 0 0 1px var(--ms-bad-line);
+}
+
+.mec-ai-request-notice.is-success,
+.mec-ai-apply-notice.is-success {
+    color: #067647;
+}
+
+.mec-ai-request-notice.is-error,
+.mec-ai-apply-notice.is-error {
+    color: #B42318;
+}
+
+.mec-admin-dark-mode .mec-ai-request-notice.is-success,
+.mec-admin-dark-mode .mec-ai-apply-notice.is-success {
+    color: #7FD6A4;
+}
+
+.mec-admin-dark-mode .mec-ai-request-notice.is-error,
+.mec-admin-dark-mode .mec-ai-apply-notice.is-error {
+    color: #F97066;
+}
+
+.mec-ai-category-result p+p {
+    margin-top: 6px;
+}
+
 .mec-ai-category-result strong {
-    color: var(--mec-n-strong, #1C1E2F)
+    color: var(--ms-ink);
+    font-weight: 600;
 }
 
-.mec-ai-category-result p {
-    margin: 0 0 7px
-}
-
-.mec-ai-category-result p:last-child {
-    margin-bottom: 0
-}
-
-.mec-ai-request-notice a,
 .mec-ai-category-result a {
-    color: var(--mec-n-link, #0A6E8F);
+    color: var(--ms-blue);
     font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 2px
-}
-
-.mec-ai-setup-lead {
-    max-width: 640px;
-    margin: 0;
-    color: var(--mec-ai-text-2);
-    font-size: 13.5px;
-    line-height: 1.6
-}
-
-.mec-ai-setup-steps {
-    display: grid;
-    gap: 12px;
-    margin: 24px 0;
-    padding: 0;
-    list-style: none
-}
-
-.mec-ai-setup-steps li {
-    display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    padding: 15px 16px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-card-bg)
-}
-
-.mec-ai-setup-steps li>span {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: 50%;
-    background: var(--mec-ai-accent-soft);
-    color: #5b6b7c;
-    font-size: 13px;
-    font-weight: 700
-}
-
-.mec-admin-dark-mode .mec-ai-setup-steps li>span {
-    color: #b5bec4
-}
-
-.mec-ai-setup-steps strong {
-    display: block;
-    color: var(--mec-ai-text);
-    font-size: 13.5px
-}
-
-.mec-ai-setup-steps small {
-    display: block;
-    margin-top: 2px;
-    color: var(--mec-ai-text-2);
-    font-size: 12.5px;
-    line-height: 1.45
-}
-
-.mec-ai-setup-actions {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap
-}
-
-.mec-ai-setup-note {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 7px;
-    max-width: 430px;
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    line-height: 1.45
-}
-
-.mec-ai-setup-note i {
-    color: var(--mec-ai-accent-ink);
-    font-size: 14px
-}
-
-.mec-ai-status-list {
-    display: grid;
-    gap: 14px;
-    margin: 16px 0 0;
-    padding: 0;
-    list-style: none
-}
-
-.mec-ai-status-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px
-}
-
-.mec-ai-status-list li>span {
-    width: 9px;
-    height: 9px;
-    flex: 0 0 9px;
-    margin-top: 5px;
-    border-radius: 50%;
-    background: var(--mec-ai-text-3)
-}
-
-.mec-ai-status-list li.is-ready>span {
-    background: #1d9e5f;
-    box-shadow: 0 0 0 4px rgba(29, 158, 95, .14)
-}
-
-.mec-ai-status-list li.is-warning>span {
-    background: #e7aa3c;
-    box-shadow: 0 0 0 4px rgba(231, 170, 60, .16)
-}
-
-.mec-ai-status-list strong,
-.mec-ai-status-list small {
-    display: block
-}
-
-.mec-ai-status-list strong {
-    color: var(--mec-ai-text);
-    font-size: 13px;
-    font-weight: 600
-}
-
-.mec-ai-status-list small {
-    margin-top: 2px;
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    line-height: 1.35
-}
-
-.mec-ai-connectors-link {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 18px;
-    padding: 10px 14px;
-    border: 1px solid var(--mec-ai-accent);
-    border-radius: var(--mec-ai-r-btn);
-    background: transparent;
-    color: var(--mec-ai-accent);
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: .3px;
     text-decoration: none;
-    transition: background .15s ease, color .15s ease
 }
 
-.mec-ai-connectors-link:hover,
-.mec-ai-connectors-link:focus {
-    background: rgba(0, 190, 235, .09);
-    color: var(--mec-ai-accent)
+.mec-ai-category-result a:hover {
+    color: var(--brand-dark);
+    text-decoration: underline;
 }
 
-.mec-ai-category-preview {
-    margin-top: 26px;
-    padding-top: 26px;
-    border-top: 1px solid var(--mec-ai-border-soft)
-}
-
+/* --- 3. review rows (categories + every taxonomy) ----------------------------- */
 .mec-ai-category-preview-list {
     display: grid;
-    gap: 14px
+    gap: 12px;
 }
 
 .mec-ai-category-row {
-    padding: 16px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-card-bg)
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 0 14px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
+}
+
+.mec-ai-category-row>.mec-ai-category-fields {
+    grid-column: 2;
 }
 
 .mec-ai-category-row.is-duplicate {
-    border-color: var(--mec-ai-warn-border);
-    background: var(--mec-ai-warn-bg)
+    background: var(--ms-soft);
 }
 
 .mec-ai-category-row-heading {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 1px;
+}
+
+/* a duplicate gets a full-width heading: disabled box + the reason */
+.mec-ai-category-row.is-duplicate>.mec-ai-category-row-heading {
+    grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 13px
+    gap: 8px 12px;
+    margin: 0 0 10px;
+    padding: 0;
+}
+
+.mec-ai-category-row:not(.is-duplicate) .mec-ai-category-select>span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.mec-ai-category-row.is-duplicate .mec-ai-category-select>span {
+    color: var(--ms-muted);
 }
 
 .mec-ai-category-select {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    color: var(--mec-ai-text);
-    font-size: 13px;
-    font-weight: 600
-}
-
-.mec-ai-category-select input {
+    gap: 9px;
     margin: 0;
-    accent-color: var(--mec-ai-accent)
+    color: var(--ms-text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
 }
 
+/* a duplicate is skipped: one warn pill and its name, nothing to edit */
+.mec-ai-category-row.is-duplicate {
+    display: block;
+}
+
+.mec-ai-category-row.is-duplicate input[type="checkbox"],
+.mec-ai-category-row.is-duplicate .mec-ai-category-row-heading:has(.mec-ai-duplicate-note) .mec-ai-category-select,
+.mec-ai-category-row.is-duplicate .mec-ai-category-tool-row,
+.mec-ai-category-row.is-duplicate .mec-ai-taxonomy-field-grid {
+    display: none;
+}
+
+.mec-ai-category-row.is-duplicate .mec-ai-category-row-heading {
+    margin: 0 0 6px;
+}
+
+/* taxonomy rows carry the reason in the checkbox label: same pill */
+.mec-ai-category-row.is-duplicate .mec-ai-category-select>span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ms-warn-bg);
+    box-shadow: inset 0 0 0 1px #FEDF89;
+    color: #B54708;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mec-ai-category-row.is-duplicate .mec-ai-inline-title {
+    color: var(--ms-text);
+}
+
+/* .tag.warn */
 .mec-ai-duplicate-note {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    color: var(--mec-ai-warn);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ms-warn-bg);
+    box-shadow: inset 0 0 0 1px #FEDF89;
+    color: #B54708;
     font-size: 12px;
-    font-weight: 600
+    font-weight: 600;
 }
 
-.mec-ai-taxonomy-image [hidden] {
-    display: none !important;
-}
-
-.mec-ai-taxonomy-image img {
-    display: block;
-    width: 240px;
-    max-width: 100%;
-    height: auto;
-    margin: 10px 0;
-}
-
-.mec-ai-taxonomy-image .button {
-    margin: 6px 6px 0 0;
-    white-space: normal;
-}
-
-.mec-ai-taxonomy-field-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 14px;
-}
-
-#mec-ai-taxonomy-preview .mec-ai-category-generated {
-    overflow-wrap: anywhere;
+.mec-admin-dark-mode .mec-ai-duplicate-note {
+    color: #F5B962;
+    box-shadow: inset 0 0 0 1px rgba(220, 104, 3, .4);
 }
 
 .mec-ai-category-fields {
     display: grid;
-    gap: 14px
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 24px;
+    align-items: start;
 }
 
-.mec-ai-category-fields label,
-.mec-ai-category-generated {
-    display: grid;
-    gap: 6px;
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    font-weight: 600
+.mec-ai-category-fields>* {
+    grid-column: 1;
 }
 
-.mec-ai-category-generated strong,
-.mec-ai-category-generated p {
-    margin: 0;
-    color: var(--mec-ai-text);
-    font-size: 13px;
-    line-height: 1.45;
-    font-weight: 400
+/* the name is the row title, the description its body: the "Name" /
+   "Description" captions stay for screen readers only */
+.mec-ai-category-generated>span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 
 .mec-ai-category-generated strong {
-    font-weight: 600
+    display: block;
+    color: var(--ms-ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
 }
 
-.mec-ai-category-tool-row {
+.mec-ai-category-generated p {
+    margin: 0;
+    color: var(--ms-text);
+    font-size: 13.5px;
+}
+
+.mec-ai-taxonomy-field-grid,
+.mec-ai-taxonomy-image {
+    grid-column: 1 / -1;
+}
+
+.mec-ai-taxonomy-field-grid {
+    margin-top: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ms-line);
+}
+
+/* category tools sit beside the name / description */
+.mec-ai-category-fields>.mec-ai-category-tool-row {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap
+    gap: 12px;
+    align-items: flex-end;
 }
 
-.mec-ai-category-tool-row>label {
-    flex: 1;
-    min-width: 240px
+/* name + description are edited in place: they read as the row's title and
+   body text and only show the field ring on hover / focus */
+.mec-ai-runner .mec-ai-category-generated .mec-ai-inline-title,
+.mec-ai-runner .mec-ai-category-generated .mec-ai-inline-text {
+    display: block;
+    width: calc(100% + 16px);
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    line-height: 1.5;
+    transition: box-shadow .15s ease, background .15s ease;
 }
 
-.mec-ai-category-icon-picker {
-    display: inline-flex !important;
-    align-items: center;
+.mec-ai-runner .mec-ai-category-generated .mec-ai-inline-title {
+    color: var(--ms-ink);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+}
+
+.mec-ai-runner .mec-ai-category-generated .mec-ai-inline-text {
+    color: var(--ms-text);
+    font-size: 13.5px;
+    resize: none;
+    field-sizing: content;
+    min-height: 2lh;
+}
+
+.mec-ai-runner .mec-ai-category-generated :is(.mec-ai-inline-title, .mec-ai-inline-text):hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--ms-line-2);
+}
+
+.mec-ai-runner .mec-ai-category-generated :is(.mec-ai-inline-title, .mec-ai-inline-text):focus {
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 2px var(--ms-blue);
+}
+
+.mec-ai-runner .mec-ai-category-generated :is(.mec-ai-inline-title, .mec-ai-inline-text):disabled {
+    background: transparent;
+    cursor: default;
+}
+
+.mec-ai-runner .mec-ai-category-generated .mec-ai-inline-title:disabled {
+    color: var(--ms-ink);
+}
+
+.mec-ai-category-tool-row label,
+.mec-ai-taxonomy-field-grid label {
+    margin: 0;
+}
+
+body .mec-ai-runner .button.mec-ai-category-icon-picker {
+    width: 196px;
     justify-content: flex-start;
-    gap: 8px;
-    min-height: 36px !important;
-    padding: 0 11px !important;
-    border-color: var(--mec-ai-input-border) !important;
-    border-radius: var(--mec-ai-r-input) !important;
-    background: var(--mec-ai-card-bg) !important;
-    color: var(--mec-ai-text) !important;
-    box-shadow: none !important;
-    cursor: pointer;
-    transition: border-color .16s ease
-}
-
-.mec-ai-category-icon-picker:hover {
-    border-color: var(--mec-ai-accent) !important
-}
-
-.mec-ai-icon-preview {
-    font-size: 17px
+    overflow: hidden;
 }
 
 .mec-ai-icon-class {
     overflow: hidden;
-    max-width: 180px;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11px;
-    color: var(--mec-ai-text-3)
 }
 
-.mec-ai-category-fields .wp-picker-container {
-    display: block
+.mec-ai-icon-preview {
+    color: var(--ms-blue);
+    font-size: 16px;
 }
 
-.mec-ai-category-fields .wp-picker-container .wp-color-result {
+.mec-ai-icon-class {
+    color: var(--ms-muted);
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.mec-ai-taxonomy-field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px 16px;
+}
+
+.mec-ai-taxonomy-field-grid:empty {
+    display: none;
+}
+
+.mec-ai-taxonomy-image {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--ms-soft);
+}
+
+.mec-ai-taxonomy-image> :is(img, p) {
+    flex: 0 0 100%;
+}
+
+.mec-ai-taxonomy-image>label {
+    flex: 1 1 320px;
     margin: 0;
-    width: 34px;
-    height: 32px;
-    border: 1px solid var(--mec-ai-input-border);
-    border-radius: var(--mec-ai-r-input)
 }
 
-.mec-ai-category-fields .wp-picker-container .wp-picker-input-wrap input[type="text"].mec-ai-category-color {
-    width: 92px;
-    min-height: 32px;
-    padding: 0 9px;
-    border: 1px solid var(--mec-ai-input-border);
-    border-radius: var(--mec-ai-r-input);
-    background: var(--mec-ai-card-bg);
-    color: var(--mec-ai-text);
+.mec-ai-taxonomy-image>.button {
+    align-self: flex-end;
+}
+
+.mec-ai-taxonomy-image>p {
+    margin: 0;
+    color: var(--ms-muted);
     font-size: 12.5px;
+}
+
+.mec-ai-taxonomy-image img {
+    display: block;
+    width: 100%;
+    max-width: 280px;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px var(--ms-line);
+}
+
+.mec-ai-taxonomy-image>p.mec-ai-image-status {
+    color: var(--ms-bad);
+    font-weight: 500;
+}
+
+.mec-ai-taxonomy-image>p.mec-ai-image-status.is-progress {
+    color: var(--ms-muted);
+    font-weight: 400;
+}
+
+.mec-ai-image-status:empty {
+    display: none;
+}
+
+/* wpColorPicker: the Settings color field (backend-refinements 30.50) - the
+   swatch button carries the chosen color with a white text chip at its end;
+   the hex field + Clear open inline, the palette floats over the content */
+.mec-ai-runner .wp-picker-container {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    vertical-align: middle;
+}
+
+body .mec-ai-runner .wp-picker-container .wp-color-result.button,
+body .mec-ai-runner .wp-picker-container .wp-color-result.button:hover,
+body .mec-ai-runner .wp-picker-container .wp-color-result.button:focus {
+    display: inline-flex;
+    align-items: stretch;
+    width: auto;
+    height: auto;
+    min-height: 38px;
+    margin: 0;
+    padding: 0 0 0 34px;
+    overflow: hidden;
+    border: 1px solid var(--ms-line-2);
+    border-radius: 9px;
+    box-shadow: none;
+    color: var(--ms-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-shadow: none;
+}
+
+body .mec-ai-runner .wp-picker-container .wp-color-result.button:focus-visible {
+    box-shadow: 0 0 0 2px var(--ms-blue);
+}
+
+.mec-ai-runner .wp-picker-container .wp-color-result-text {
+    min-width: 86px;
+    font-family: Consolas, Monaco, monospace;
+    text-align: center;
+    display: block;
+    min-height: 36px;
+    padding: 0 12px;
+    border-inline-start: 1px solid var(--ms-line-2);
+    background: var(--ms-card);
+    line-height: 36px;
+    white-space: nowrap;
+}
+
+.mec-ai-runner .wp-picker-container .wp-picker-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 8px;
+}
+
+.mec-ai-runner .wp-picker-container .wp-picker-input-wrap.hidden {
+    display: none;
+}
+
+.mec-ai-runner .wp-picker-container .wp-picker-input-wrap label {
+    margin: 0;
+}
+
+.mec-ai-runner .wp-picker-container input.wp-color-picker {
+    width: 100px;
+    font-family: Consolas, Monaco, monospace;
     text-transform: uppercase;
-    box-shadow: none
 }
 
-.mec-ai-category-fields .wp-picker-container .wp-picker-clear {
-    display: none
+body .mec-ai-runner .wp-picker-container .wp-picker-clear,
+body .mec-ai-runner .wp-picker-container .wp-picker-clear:hover {
+    min-height: 38px;
+    padding: 0 10px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ms-text);
+    font-size: 12.5px;
 }
 
-.mec-ai-event-preview {
-    margin-top: 26px;
-    padding-top: 26px;
-    border-top: 1px solid var(--mec-ai-border-soft)
+body .mec-ai-runner .wp-picker-container .wp-picker-clear:hover {
+    background: var(--ms-soft);
 }
 
+.mec-ai-runner .wp-picker-container .wp-picker-holder {
+    position: absolute;
+    top: calc(100% + 8px);
+    inset-inline-start: 0;
+    z-index: 100050;
+    width: max-content;
+    margin: 0;
+    padding: 0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(16, 24, 40, .18), 0 3px 8px rgba(16, 24, 40, .08);
+}
+
+.mec-ai-runner .wp-picker-container .wp-picker-holder .iris-picker {
+    margin: 0;
+    border-radius: 6px;
+}
+
+/* the review rows must not clip the floating palette */
+.mec-ai-category-row,
+.mec-ai-category-fields {
+    overflow: visible;
+}
+
+/* --- event preview ------------------------------------------------------------ */
 .mec-ai-event-preview-content {
     display: grid;
-    gap: 16px
+    gap: 14px;
 }
 
-.mec-ai-event-summary,
+.mec-ai-event-editor,
+.mec-ai-event-image-panel,
 .mec-ai-event-list {
-    padding: 18px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-card-bg)
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
 }
 
-.mec-ai-event-editor {
-    padding: 18px 18px 20px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-panel);
-    background: var(--mec-ai-panel-bg)
-}
-
+/* panel titles: the Settings mec-panel__title (15px, hairline under) */
 .mec-ai-event-editor h3,
-.mec-ai-event-editor h4 {
-    margin: 0;
-    color: var(--mec-ai-text)
-}
-
-.mec-ai-event-editor h3 {
-    font-size: 15px
-}
-
-.mec-ai-event-editor h4 {
-    font-size: 12.5px
+.mec-ai-event-image-panel h3,
+.mec-ai-event-list h3,
+.mec-ai-event-editor-tickets h4 {
+    margin: 0 0 16px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--ms-line);
+    color: var(--ms-ink);
+    font-size: 15px;
+    font-weight: 600;
 }
 
 .mec-ai-event-editor-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 16px;
-    margin-top: 14px
+    gap: 16px 20px;
+}
+
+.mec-ai-event-editor-grid>.is-full {
+    grid-column: 1 / -1;
 }
 
 .mec-ai-event-editor-field {
-    display: grid;
-    gap: 6px;
-    color: var(--mec-ai-text-2);
-    font-size: 12px;
-    font-weight: 600
+    display: block;
+    margin: 0;
 }
 
-.mec-ai-event-editor-field>small {
-    color: var(--mec-ai-text-3);
-    font-size: 11px;
-    font-weight: 400
-}
-
-.mec-ai-event-editor-input,
-.mec-ai-event-editor-date input,
-.mec-ai-event-ticket-row input {
-    width: 100%;
-    min-height: 34px;
-    padding: 0 9px;
-    border: 1px solid var(--mec-ai-input-border);
-    border-radius: var(--mec-ai-r-input);
-    background: var(--mec-ai-card-bg);
-    color: var(--mec-ai-text);
-    box-shadow: none;
+.mec-ai-event-editor-field small {
+    display: block;
+    margin-top: 6px;
+    color: var(--ms-muted);
     font-size: 12.5px;
-    transition: border-color .16s ease
-}
-
-.mec-ai-event-editor-input:focus,
-.mec-ai-event-editor-date input:focus,
-.mec-ai-event-ticket-row input:focus {
-    outline: none;
-    border-color: var(--mec-ai-accent)
 }
 
 .mec-ai-event-editor-date {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 88px auto minmax(0, 1fr) 88px;
-    align-items: center;
-    gap: 7px
-}
-
-.mec-ai-event-editor-date>span {
-    color: var(--mec-ai-text-3);
-    font-size: 10px;
-    text-transform: uppercase
-}
-
-.mec-ai-event-editor-tickets {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--mec-ai-border)
-}
-
-.mec-ai-event-ticket-grid {
-    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     gap: 8px;
-    margin-top: 10px
+}
+
+/* all-day: the Settings inline check */
+.mec-ai-event-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin: -4px 0 0;
+    color: var(--ms-text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.mec-ai-event-terms {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 20px;
+}
+
+/* MEC time combobox (events.js) inside the AI fields: full width, room
+   for the clear button, the dropdown above the AI Mode dialog */
+.mec-ai-runner .mec-ai-time-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
+.mec-ai-runner .mec-ai-time-wrap input.mec-hourly-time {
+    padding-inline-end: 28px;
+}
+
+.mec-ai-runner .mec-ai-time-wrap .mec-time-clear {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: 8px;
+    transform: translateY(-50%);
+}
+
+body .mec-time-dd {
+    z-index: 100300;
+}
+
+/* datepicker above the AI Mode dialog too */
+body .ui-datepicker {
+    z-index: 100300 !important;
+}
+
+/* repeat editor */
+.mec-ai-repeat {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--ms-soft);
+}
+
+.mec-ai-repeat-row,
+.mec-ai-repeat-every,
+.mec-ai-repeat-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    color: var(--ms-text);
+    font-size: 13px;
+}
+
+.mec-ai-runner .mec-ai-repeat select {
+    display: inline-block;
+    width: auto;
+    min-width: 170px;
+}
+
+.mec-ai-runner .mec-ai-repeat input[type="number"] {
+    display: inline-block;
+    width: 76px;
+}
+
+.mec-ai-runner .mec-ai-repeat input.mec-ai-date {
+    display: inline-block;
+    width: 170px;
+}
+
+.mec-ai-repeat [hidden] {
+    display: none !important;
+}
+
+/* weekdays: the Settings chips (30.8) */
+.mec-ai-repeat-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mec-ai-repeat-day {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--ms-line);
+    border-radius: 999px;
+    background: var(--ms-card);
+    color: var(--ms-text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+}
+
+.mec-ai-repeat-day:hover {
+    border-color: rgba(0, 190, 235, .6);
+}
+
+.mec-ai-repeat-day:has(input:checked) {
+    border-color: rgba(0, 190, 235, .6);
+    background: var(--mec-cyan-tint);
+    box-shadow: 0 0 0 1px rgba(0, 190, 235, .35);
+    color: var(--ms-ink);
+}
+
+.mec-ai-runner .mec-ai-repeat-day input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+    border-radius: 5px;
+}
+
+/* description: a rich text box with the field ring */
+.mec-ai-richtext {
+    min-height: 96px;
+    max-height: 320px;
+    overflow: auto;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line-2);
+    color: var(--ms-ink);
+    font-size: 13.5px;
+    line-height: 1.65;
+    cursor: text;
+}
+
+.mec-ai-richtext:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ms-blue);
+}
+
+.mec-ai-richtext> :first-child {
+    margin-top: 0;
+}
+
+.mec-ai-richtext p {
+    margin: 0 0 8px;
+}
+
+/* tickets: one header row, then aligned inputs */
+.mec-ai-event-editor-tickets {
+    margin-top: 22px;
 }
 
 .mec-ai-event-ticket-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) 120px 120px;
-    gap: 12px;
-    align-items: end;
-    padding: 10px 12px;
-    border: 1px solid var(--mec-ai-border);
-    border-radius: var(--mec-ai-r-input);
-    background: var(--mec-ai-card-bg)
+    grid-template-columns: minmax(0, 1fr) 160px 160px;
+    gap: 14px;
+    align-items: start;
+    padding: 12px 0;
+    border-top: 1px solid var(--ms-line);
+}
+
+.mec-ai-event-ticket-row:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.mec-ai-event-ticket-row+.mec-ai-event-ticket-row .mec-ai-event-editor-field>span:first-child,
+.mec-ai-event-ticket-row+.mec-ai-event-ticket-row .mec-ai-event-editor-field>small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 
 .mec-ai-event-ticket-row>strong {
-    padding-bottom: 8px;
-    color: var(--mec-ai-text);
-    font-size: 12.5px
+    align-self: center;
+    color: var(--ms-ink);
+    font-size: 13.5px;
+    font-weight: 600;
 }
 
-.mec-ai-event-ticket-row input {
-    min-height: 32px
+.mec-ai-event-ticket-row:first-child>strong {
+    align-self: end;
+    padding-bottom: 10px;
 }
 
-.mec-ai-event-summary h3,
-.mec-ai-event-list h3 {
-    margin: 0 0 10px;
-    color: var(--mec-ai-text);
-    font-size: 15px
+/* price with the MEC currency sign */
+.mec-ai-money {
+    position: relative;
+    display: block;
 }
 
-.mec-ai-event-content {
-    margin: 0 0 14px;
-    color: var(--mec-ai-text-2);
+.mec-ai-money>i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 12px;
+    display: flex;
+    align-items: center;
+    color: var(--ms-muted);
     font-size: 13px;
-    line-height: 1.65
+    font-style: normal;
+    pointer-events: none;
 }
 
-.mec-ai-event-detail {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 10px;
-    padding: 8px 0;
-    border-top: 1px solid var(--mec-ai-border-soft);
-    color: var(--mec-ai-text-2);
-    font-size: 12.5px
+.mec-ai-runner .mec-ai-money input {
+    padding-inline-start: 30px;
 }
 
-.mec-ai-event-detail strong {
-    color: var(--mec-ai-text)
+.mec-ai-money.is-after>i {
+    inset-inline-start: auto;
+    inset-inline-end: 12px;
 }
 
-.mec-ai-event-list p {
-    margin: 0;
-    padding: 6px 0;
-    border-top: 1px solid var(--mec-ai-border-soft);
-    color: var(--mec-ai-text-2);
-    font-size: 12.5px;
-    line-height: 1.5
+.mec-ai-runner .mec-ai-money.is-after input {
+    padding-inline-start: 12px;
+    padding-inline-end: 30px;
 }
 
+/* featured image */
 .mec-ai-event-image {
-    margin: 14px 0 0
+    margin: 0 0 12px;
 }
 
 .mec-ai-event-image img {
     display: block;
-    max-width: 100%;
-    height: auto;
-    border-radius: 9px
+    width: 100%;
+    max-width: 420px;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px var(--ms-line);
 }
 
-.mec-ai-icon-picker {
-    position: fixed;
-    z-index: 100100;
-    inset: 0;
+.mec-ai-event-image-removed {
+    margin: 0 0 12px;
+    color: var(--ms-muted);
+    font-size: 13px;
+}
+
+/* hourly schedule: editable rows on hairlines */
+.mec-ai-schedule-row {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr) 32px;
+    gap: 10px;
+    align-items: start;
+    padding: 10px 0;
+    border-top: 1px solid var(--ms-line);
+}
+
+.mec-ai-schedule-row:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.mec-ai-schedule-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+    color: var(--ms-muted);
+}
+
+.mec-ai-schedule-text {
+    display: grid;
+    gap: 6px;
+}
+
+.mec-ds .mec-ai-schedule-remove {
     display: grid;
     place-items: center;
-    padding: 20px;
-    background: rgba(17, 24, 39, .56)
+    width: 32px;
+    height: 38px;
+    border-radius: 8px;
+    color: var(--ms-muted);
+    font-size: 20px;
+    line-height: 1;
+}
+
+.mec-ds .mec-ai-schedule-remove:hover {
+    background: var(--ms-bad-bg);
+    color: var(--ms-bad);
+}
+
+.mec-ai-schedule-empty {
+    margin: 0;
+    color: var(--ms-muted);
+    font-size: 13px;
+}
+
+/* .banner.warn */
+.mec-ai-event-warnings {
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: var(--ms-warn-bg);
+    box-shadow: inset 0 0 0 1px var(--ms-warn-line);
+    color: #B54708;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.mec-admin-dark-mode .mec-ai-event-warnings {
+    color: #F5B962;
+}
+
+.mec-ai-event-warnings p {
+    margin: 0;
+}
+
+.mec-ai-event-warnings p+p {
+    margin-top: 6px;
+}
+
+/* --- setup required ------------------------------------------------------------ */
+.mec-ai .banner.mec-ai-setup-guide {
+    margin-top: 4px;
+}
+
+.mec-ai-setup-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mec-ai-setup-steps li {
+    margin: 0;
+}
+
+.mec-ai-setup-steps h3 {
+    margin: 12px 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.mec-ai-setup-steps p {
+    color: var(--ms-muted);
+    font-size: 13px;
+}
+
+.mec-ai p.mec-ai-setup-note {
+    margin-top: 14px;
+}
+
+.mec-ai-setup-compact {
+    margin-top: 0 !important;
+}
+
+.mec-ai-setup-compact .bt span.mec-ai-setup-note {
+    margin-top: 8px;
+    color: var(--ms-muted);
+    font-size: 12px;
+}
+
+/* --- icon picker (appended to <body>, carries .mec-ds for the tokens) ------------- */
+.mec-ds.mec-ai-icon-picker {
+    position: fixed;
+    inset: 0;
+    z-index: 100200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(16, 24, 40, .55);
 }
 
 .mec-ai-icon-picker-dialog {
-    display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    gap: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     width: min(720px, 100%);
-    max-height: min(640px, calc(100vh - 40px));
+    max-height: min(620px, 100%);
     padding: 20px;
-    border-radius: var(--mec-ai-r-card);
-    background: #fff;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, .33);
-    color: #2c3338
-}
-
-.mec-admin-dark-mode .mec-ai-icon-picker-dialog {
-    background: #252a2e;
-    border: 1px solid #3b4248;
-    color: #f4f6f7
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: 0 24px 60px -20px rgba(16, 24, 40, .5);
 }
 
 .mec-ai-icon-picker-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    color: inherit;
-    font-size: 15px;
-    font-weight: 600
 }
 
-.mec-ai-close-icon-picker {
-    padding: 0 4px !important;
-    border: 0 !important;
-    background: none !important;
-    color: #7a868d !important;
-    font-size: 26px !important;
-    line-height: 1 !important;
-    cursor: pointer
+.mec-ai-icon-picker-heading strong {
+    color: var(--ms-ink);
+    font-size: 16px;
+    font-weight: 600;
 }
 
-.mec-ai-close-icon-picker:hover {
-    background: rgba(0, 0, 0, .05) !important
+.mec-ds .mec-ai-close-icon-picker {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--ms-muted);
+    font-size: 22px;
+    line-height: 1;
 }
 
-.mec-ai-icon-search {
-    box-sizing: border-box;
-    width: 100%;
-    height: 38px;
-    padding: 0 11px;
-    border: 1px solid #d1d5da;
-    border-radius: var(--mec-ai-r-input);
-    box-shadow: none
-}
-
-.mec-admin-dark-mode .mec-ai-icon-search {
-    border-color: #3b4248;
-    background: #252a2e;
-    color: #f4f6f7
+.mec-ds .mec-ai-close-icon-picker:hover {
+    background: var(--ms-soft);
+    color: var(--ms-ink);
 }
 
 .mec-ai-icon-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
     gap: 8px;
+    padding: 2px;
     overflow: auto;
-    padding: 2px 4px 4px
 }
 
-.mec-ai-icon-choice {
+.mec-ds .mec-ai-icon-choice {
     display: grid;
-    min-height: 46px;
     place-items: center;
-    border: 1px solid #e3e5e7 !important;
-    border-radius: var(--mec-ai-r-input) !important;
-    background: #fbfcfd !important;
-    color: #3c4762 !important;
-    cursor: pointer;
-    transition: border-color .16s ease, background-color .16s ease, color .16s ease
+    height: 46px;
+    border-radius: 10px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
+    color: var(--ms-ink);
+    transition: background .12s, box-shadow .12s, color .12s;
 }
 
-.mec-ai-icon-choice:hover {
-    border-color: var(--mec-ai-accent) !important;
-    background: #f7fbff !important;
-    color: #006fd6 !important
-}
-
-.mec-admin-dark-mode .mec-ai-icon-choice {
-    border-color: #3b4248 !important;
-    background: #1d2429 !important;
-    color: #b5bec4 !important
-}
-
-.mec-admin-dark-mode .mec-ai-icon-choice:hover {
-    border-color: var(--mec-ai-accent) !important;
-    background: #12253c !important;
-    color: #3ed0f2 !important
+.mec-ds .mec-ai-icon-choice:hover,
+.mec-ds .mec-ai-icon-choice:focus-visible {
+    outline: none;
+    background: var(--mec-cyan-tint);
+    box-shadow: inset 0 0 0 1px rgba(0, 190, 235, .6);
+    color: var(--ms-blue);
 }
 
 .mec-ai-icon-choice i {
-    font-size: 18px
+    font-size: 18px;
 }
 
+/* --- AI Mode dialog (jQuery UI; the wrapper carries .mec-ds) -------------------- */
+.mec-ai-event-modal {
+    display: none;
+}
+
+.ui-dialog.mec-ai-dialog {
+    max-width: calc(100vw - 32px);
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: 0 24px 60px -20px rgba(16, 24, 40, .5);
+}
+
+.ui-widget-overlay.mec-ai-overlay {
+    background: rgba(16, 24, 40, .55);
+    opacity: 1;
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 16px 20px;
+    border: 0;
+    border-bottom: 1px solid var(--ms-line);
+    border-radius: 0;
+    background: var(--ms-card);
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-title {
+    flex: 1;
+    float: none;
+    width: auto;
+    margin: 0;
+    color: var(--ms-ink);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: start;
+    white-space: normal;
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close {
+    position: static;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    transform: none;
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:hover,
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:focus {
+    background: var(--ms-soft);
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-icon,
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-button-icon,
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-button-icon-space {
+    display: none;
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%206l12%2012M18%206L6%2018%27%20fill%3D%27none%27%20stroke%3D%27%2380858F%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+
+.ui-dialog.mec-ai-dialog .ui-dialog-content {
+    padding: 20px;
+    border: 0;
+    background: var(--ms-card);
+    color: var(--ms-text);
+}
+
+/* inside the dialog the runner is one flat surface */
+.mec-ai-compact .mec-ai-submit-row {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ms-soft);
+}
+
+.mec-ai-compact .mec-ai-prompt-row,
+.mec-ai-compact .mec-ai-event-editor-grid,
+.mec-ai-compact .mec-ai-event-terms {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mec-ai-compact .mec-ai-prompt-row {
+    gap: 12px;
+}
+
+.mec-ai-compact .mec-ai-prompt-help {
+    padding: 12px 14px;
+}
+
+.mec-ai-compact .sec {
+    margin-top: 24px;
+}
+
+.mec-ai-compact .mec-ai-apply-row {
+    background: var(--ms-soft);
+    box-shadow: none;
+}
+
+.mec-ai-compact .mec-ai-event-ticket-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mec-ai-compact .mec-ai-event-ticket-row>strong {
+    grid-column: 1 / -1;
+}
+
+.mec-ai-compact .mec-ai-event-ticket-row+.mec-ai-event-ticket-row .mec-ai-event-editor-field>span:first-child {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+}
+
+.mec-ai-compact .mec-ai-schedule-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+}
+
+.mec-ai-compact .mec-ai-schedule-time {
+    grid-column: 1;
+}
+
+.mec-ai-compact .mec-ai-schedule-text {
+    grid-column: 1;
+}
+
+.mec-ai-compact .mec-ai-schedule-remove {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+/* --- responsive ----------------------------------------------------------------- */
+@media (max-width: 960px) {
+    .mec-ai .g3.mec-ai-setup-steps {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 782px) {
+    .mec-ai .sec-h .hint {
+        flex-basis: 100%;
+        margin-inline-start: 0;
+    }
+
+    .mec-ai-prompt-row,
+    .mec-ai-event-editor-grid,
+    .mec-ai-event-terms {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mec-ai-submit-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .mec-ai-apply-actions {
+        justify-content: stretch;
+    }
+
+    .mec-ai-apply-actions .btn {
+        flex: 1 1 auto;
+    }
+
+    .mec-ai-runner .sec,
+    .mec-ai-runner .mec-ai-task-panel {
+        scroll-margin-top: 62px;
+    }
+
+    .mec-ai-category-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mec-ai-category-fields>.mec-ai-category-tool-row {
+        grid-column: 1;
+        grid-row: auto;
+        flex-wrap: wrap;
+        margin-top: 10px;
+    }
+
+    .mec-ai-event-ticket-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mec-ai-event-ticket-row>strong {
+        grid-column: 1 / -1;
+    }
+
+    .mec-ai-event-ticket-row+.mec-ai-event-ticket-row .mec-ai-event-editor-field>span:first-child {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+    }
+
+    .mec-ai-schedule-row {
+        grid-template-columns: minmax(0, 1fr) 32px;
+    }
+
+    .mec-ai-schedule-time,
+    .mec-ai-schedule-text {
+        grid-column: 1;
+    }
+
+    .mec-ai-schedule-remove {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+/* --- AI Mode trigger on the new-event screen --------------------------------------- */
 .mec-ai-new-event-action {
     margin: 12px 0 18px
 }
 
 .mec-ai-mode-button .mec-sl-energy {
     margin-right: 4px
-}
-
-.mec-ai-event-modal {
-    display: none
-}
-
-.ui-dialog.mec-ai-dialog {
-    max-width: calc(100vw - 40px);
-    z-index: 100100
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-content {
-    max-height: calc(100vh - 140px);
-    padding: 0
-}
-
-.mec-ai-event-runner {
-    background: var(--mec-ai-panel-bg);
-    color: var(--mec-ai-text);
-    padding: 16px
-}
-
-.mec-ai-event-runner .mec-ai-step,
-.mec-ai-event-runner .mec-ai-setup-guide {
-    margin: 0
-}
-
-@media(max-width:960px) {
-    .mec-ai-layout {
-        grid-template-columns: 1fr
-    }
-
-    .mec-ai-status-card {
-        order: -1
-    }
-
-    .mec-ai-status-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr))
-    }
-}
-
-@media(max-width:700px) {
-    .mec-ai-card-body {
-        padding: 14px 18px 26px
-    }
-
-    .mec-ai-card-head {
-        padding: 20px 18px 0
-    }
-
-    .mec-ai-task-cards {
-        grid-template-columns: 1fr
-    }
-
-    .mec-ai-status-list {
-        grid-template-columns: 1fr
-    }
-
-    .mec-ai-submit-row {
-        align-items: stretch;
-        flex-direction: column
-    }
-
-    .mec-ai-event-editor-grid {
-        grid-template-columns: 1fr
-    }
-
-    .mec-ai-event-editor-date {
-        grid-template-columns: minmax(0, 1fr) 88px
-    }
-
-    .mec-ai-event-editor-date>span {
-        display: none
-    }
-
-    .mec-ai-event-ticket-row {
-        grid-template-columns: 1fr 1fr
-    }
-
-    .mec-ai-event-ticket-row>strong {
-        grid-column: 1/-1;
-        padding-bottom: 0
-    }
-
-    .mec-ai-category-row-heading {
-        align-items: flex-start;
-        flex-direction: column
-    }
-
-    .mec-ai-icon-picker-dialog {
-        padding: 15px
-    }
-
-    .mec-ai-icon-grid {
-        grid-template-columns: repeat(auto-fill, minmax(42px, 1fr))
-    }
-
-    .mec-ai-event-runner {
-        padding: 14px
-    }
-}
-
-/* Compact AI dialog (new event screen) */
-.ui-dialog.mec-ai-dialog {
-    width: 720px !important
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar {
-    padding: 10px 16px;
-    font-size: 14px
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-content {
-    max-height: calc(100vh - 120px);
-    overflow-y: auto
-}
-
-.mec-ai-compact {
-    font-size: 13px
-}
-
-.mec-ai-compact .mec-ai-prompt-row {
-    margin: 0 0 10px
-}
-
-.mec-ai-compact .mec-ai-prompt-content textarea {
-    min-height: 0;
-    padding: 8px 10px;
-    font-size: 13px;
-    line-height: 1.5
-}
-
-.mec-ai-compact .mec-ai-prompt-help {
-    margin-top: 8px;
-    padding: 8px 12px
-}
-
-.mec-ai-compact .mec-ai-prompt-help summary {
-    color: var(--mec-ai-accent-ink);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer
-}
-
-.mec-ai-compact .mec-ai-prompt-help ul {
-    margin-top: 6px
-}
-
-.mec-ai-compact .mec-ai-submit-row {
-    gap: 12px;
-    margin-top: 8px;
-    padding: 10px 12px
-}
-
-.mec-ai-compact .mec-ai-submit-row>div {
-    gap: 2px
-}
-
-.mec-ai-compact .mec-ai-submit-row strong {
-    font-size: 13px
-}
-
-.mec-ai-compact .mec-ai-submit-row span {
-    font-size: 11.5px
-}
-
-.mec-ai-compact .mec-ai-submit {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 16px;
-    border: 1px solid transparent;
-    border-radius: var(--mec-ai-r-btn);
-    background: var(--mec-ai-accent);
-    color: #fff;
-    box-shadow: none;
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap
-}
-
-.mec-ai-compact .mec-ai-submit:hover,
-.mec-ai-compact .mec-ai-submit:focus {
-    background: var(--mec-ai-accent-hover);
-    color: #fff
-}
-
-.mec-ai-compact .mec-ai-submit[disabled],
-.mec-ai-compact .mec-ai-submit.is-loading {
-    opacity: .55;
-    cursor: not-allowed
-}
-
-.mec-ai-compact .mec-ai-event-preview {
-    margin-top: 12px;
-    padding-top: 12px
-}
-
-.mec-ai-compact .mec-ai-event-preview .mec-ai-step-head {
-    gap: 2px;
-    margin-bottom: 8px
-}
-
-.mec-ai-compact .mec-ai-event-preview .mec-ai-eyebrow,
-.mec-ai-compact .mec-ai-event-preview .mec-ai-step-head p {
-    display: none
-}
-
-.mec-ai-compact .mec-ai-event-preview .mec-ai-step-head h2 {
-    font-size: 14px
-}
-
-.mec-ai-compact .mec-ai-event-preview-content {
-    gap: 10px
-}
-
-.mec-ai-compact .mec-ai-event-editor,
-.mec-ai-compact .mec-ai-event-summary,
-.mec-ai-compact .mec-ai-event-list {
-    padding: 10px 12px
-}
-
-.mec-ai-compact .mec-ai-event-editor h3,
-.mec-ai-compact .mec-ai-event-summary h3,
-.mec-ai-compact .mec-ai-event-list h3 {
-    margin-bottom: 6px;
-    font-size: 13px
-}
-
-.mec-ai-compact .mec-ai-event-editor-grid {
-    gap: 8px 12px;
-    margin-top: 8px
-}
-
-.mec-ai-compact .mec-ai-event-editor-tickets {
-    margin-top: 10px;
-    padding-top: 8px
-}
-
-.mec-ai-compact .mec-ai-event-ticket-row {
-    grid-template-columns: minmax(0, 1.2fr) 96px 96px;
-    gap: 8px;
-    padding: 6px 8px
-}
-
-.mec-ai-compact .mec-ai-event-content {
-    max-height: 120px;
-    margin-bottom: 8px;
-    overflow-y: auto;
-    font-size: 12.5px;
-    line-height: 1.5
-}
-
-.mec-ai-compact .mec-ai-event-detail {
-    grid-template-columns: 90px minmax(0, 1fr);
-    gap: 8px;
-    padding: 4px 0
-}
-
-.mec-ai-compact .mec-ai-event-image img {
-    max-height: 140px;
-    object-fit: cover
-}
-
-.mec-ai-setup-compact {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
-    border-radius: 14px;
-    background: var(--ms-card);
-    box-shadow: inset 0 0 0 1px var(--ms-line), var(--ms-shadow)
-}
-
-.mec-ai-setup-mark {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--ms-warn-bg);
-    color: var(--ms-warn);
-    font-size: 16px
-}
-
-.mec-ai-setup-text {
-    display: grid;
-    gap: 3px;
-    min-width: 0
-}
-
-.mec-ai-setup-text strong {
-    color: var(--ms-ink);
-    font-size: 13.5px;
-    line-height: 1.35
-}
-
-.mec-ai-setup-text p {
-    margin: 0;
-    color: var(--ms-text);
-    font-size: 12.5px;
-    line-height: 1.55
-}
-
-.mec-ai-setup-text small {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 2px;
-    color: var(--ms-muted);
-    font-size: 11.5px
-}
-
-.mec-ai-compact .mec-ai-setup-compact .mec-ai-submit {
-    align-self: center
-}
-
-@media(max-width:600px) {
-    .mec-ai-setup-compact {
-        grid-template-columns: auto minmax(0, 1fr)
-    }
-
-    .mec-ai-setup-compact .mec-ai-submit {
-        grid-column: 1/-1
-    }
-}
-
-@media(max-width:760px) {
-    .ui-dialog.mec-ai-dialog {
-        width: calc(100vw - 20px) !important;
-        left: 10px !important
-    }
-}
-
-/* Rounded MEC-style dialog */
-.ui-dialog.mec-ai-dialog {
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--ms-line);
-    border-radius: 16px;
-    background: var(--ms-card);
-    box-shadow: 0 24px 60px -12px rgba(16, 24, 40, .3), 0 0 0 1px rgba(16, 24, 40, .04)
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 18px;
-    border: 0;
-    border-bottom: 1px solid var(--ms-line);
-    border-radius: 0;
-    background: var(--ms-card);
-    color: var(--ms-ink);
-    font-size: 15px;
-    font-weight: 600
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    float: none;
-    width: auto;
-    margin: 0
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-title::before {
-    content: "";
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M9.5 3.5 11 8l4.5 1.5L11 11l-1.5 4.5L8 11 3.5 9.5 8 8z'/%3E%3Cpath d='M17.5 12l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z'/%3E%3C/svg%3E") center/17px no-repeat, linear-gradient(135deg, #00BEEB, #00E68C)
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close {
-    position: static;
-    width: 28px;
-    height: 28px;
-    margin: 0 0 0 auto;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--mec-ai-text-2);
-    transform: none;
-    transition: background .15s ease
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:hover,
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:focus {
-    background: var(--mec-ai-accent-soft-2);
-    color: var(--mec-ai-accent-ink)
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-icon {
-    margin: 0;
-    top: 6px;
-    left: 6px
-}
-
-.ui-dialog.mec-ai-dialog.mec-ds {
-    padding: 0
-}
-
-.ui-dialog.mec-ai-dialog .ui-dialog-content,
-.mec-ai-event-runner {
-    background: var(--ms-soft)
-}
-
-.mec-ai-compact .mec-ai-prompt-content textarea {
-    border-radius: 12px
-}
-
-.mec-ai-compact .mec-ai-prompt-help,
-.mec-ai-compact .mec-ai-submit-row,
-.mec-ai-compact .mec-ai-event-editor,
-.mec-ai-compact .mec-ai-event-summary,
-.mec-ai-compact .mec-ai-event-list {
-    border-radius: 14px;
-    background: var(--mec-ai-card-bg)
-}
-
-.mec-ai-compact .mec-ai-submit,
-.mec-ai-compact .mec-ai-event-editor-input,
-.mec-ai-compact .mec-ai-event-editor-date input,
-.mec-ai-compact .mec-ai-event-ticket-row input {
-    border-radius: 10px
-}
-
-.mec-ai-compact .mec-ai-event-ticket-row {
-    border-radius: 11px
 }
 
 /* AI Mode trigger: MEC ink pill, animated brand-gradient rim, MEC mark + sparkle */
@@ -1711,120 +1899,202 @@ body.m-e-calendar_page_MEC-ai {
 }
 
 @keyframes mec-ai-rim {
-    to { background-position: 0 0, -250% 0 }
+    to {
+        background-position: 0 0, -250% 0
+    }
 }
 
 @keyframes mec-ai-twinkle {
-    0%, 100% { transform: scale(1) rotate(0); opacity: 1 }
-    50% { transform: scale(1.2) rotate(14deg); opacity: .8 }
+
+    0%,
+    100% {
+        transform: scale(1) rotate(0);
+        opacity: 1
+    }
+
+    50% {
+        transform: scale(1.2) rotate(14deg);
+        opacity: .8
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .button.mec-ai-mode-button,
     .mec-ai-magic-icon {
         animation: none
     }
 }
 
-/* Dialog close button: plain X, no animation */
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close {
-    display: block;
-    width: 30px;
-    height: 30px;
-    padding: 0;
+/* --- edit an existing event: one card per proposed change ------------------------
+   Head = the include checkbox + what will happen; then the saved value (soft,
+   read-only) above the proposed one (the same fields as the create preview). */
+.mec-ai-edit-section {
+    min-width: 0;
     overflow: hidden;
-    border: 0;
-    border-radius: 8px;
-    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2380858F' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E") center/16px no-repeat;
-    color: transparent;
-    font-size: 0;
-    text-indent: -9999px;
-    box-shadow: none;
+    border-radius: 14px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
+}
+
+.mec-ai-edit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--ms-line);
+}
+
+.mec-ai-edit-head h3 {
+    margin: 0;
+    padding: 0;
+    color: var(--ms-ink);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.mec-ai-edit-head label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
     cursor: pointer;
-    transform: none;
-    transition: none
 }
 
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-icon,
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-button-icon,
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close .ui-button-icon-space {
-    display: none
+.mec-ai-edit-state {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ms-ok-bg);
+    box-shadow: inset 0 0 0 1px var(--ms-ok-line);
+    color: #067647;
+    font-size: 12px;
+    font-weight: 600;
 }
 
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:hover,
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:focus,
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:active {
-    background: var(--ms-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231C1E2F' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E") center/16px no-repeat;
-    color: transparent;
-    box-shadow: none;
-    transform: none
+.mec-admin-dark-mode .mec-ai-edit-state {
+    color: #7FD6A4;
 }
 
-.ui-dialog.mec-ai-dialog .ui-dialog-titlebar-close:focus-visible {
-    outline: 0;
-    box-shadow: 0 0 0 2px rgba(0, 190, 235, .45)
+.mec-ai-edit-section.is-deselected .mec-ai-edit-state {
+    background: var(--ms-soft);
+    box-shadow: inset 0 0 0 1px var(--ms-line-2);
+    color: var(--ms-muted);
 }
 
-.mec-ai-compact .mec-ai-event-editor-grid>.mec-ai-event-editor-field:nth-child(-n+2) {
-    grid-column: 1/-1
+.mec-ai-edit-current,
+.mec-ai-edit-proposed {
+    padding: 12px 16px 16px;
 }
 
-/* Dialog follows the MEC design-system section language */
-.mec-ai-compact .mec-ai-prompt-row>label,
-.mec-ai-compact .mec-ai-event-editor h3,
-.mec-ai-compact .mec-ai-event-preview .mec-ai-step-head h2 {
-    position: relative;
-    padding-inline-start: 12px;
+.mec-ai-edit-current {
+    background: var(--ms-soft);
+}
+
+.mec-ai-edit-label {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--ms-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mec-ai-edit-value {
+    max-height: 160px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    color: var(--ms-text);
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+
+.mec-ai-edit-value.is-empty {
+    color: var(--ms-muted);
+    font-style: italic;
+}
+
+.mec-ai-edit-value.is-terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mec-ai-edit-term {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--ms-card);
+    box-shadow: inset 0 0 0 1px var(--ms-line);
+}
+
+.mec-ai-edit-section img {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 10px;
+    object-fit: contain;
+}
+
+.mec-ai-edit-proposed>p {
+    margin: 0;
     color: var(--ms-ink);
     font-size: 13.5px;
-    font-weight: 600
 }
 
-.mec-ai-compact .mec-ai-prompt-row>label::before,
-.mec-ai-compact .mec-ai-event-editor h3::before,
-.mec-ai-compact .mec-ai-event-preview .mec-ai-step-head h2::before {
-    content: "";
+/* the create preview's editor is a card of its own: flat inside this one */
+.mec-ai-edit-proposed .mec-ai-event-editor {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.mec-ai-edit-proposed .mec-ai-event-editor-tickets {
+    margin-top: 0;
+}
+
+/* the card title already names the field: keep these captions for screen
+   readers only */
+.mec-ai-edit-proposed .mec-ai-event-editor-tickets>h4,
+.mec-ai-edit-section:is([data-section="title"], [data-section="content"], [data-section="recurrence"], [data-section="categories"], [data-section="tags"], [data-section="labels"]) .mec-ai-event-editor-field>span:first-child {
     position: absolute;
-    inset-inline-start: 0;
-    top: 50%;
-    width: 3px;
-    height: 14px;
-    border-radius: 2px;
-    transform: translateY(-50%);
-    background: linear-gradient(180deg, #00BEEB, #00E68C)
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 
-.mec-ai-compact .mec-ai-prompt-help,
-.mec-ai-compact .mec-ai-submit-row,
-.mec-ai-compact .mec-ai-event-editor,
-.mec-ai-compact .mec-ai-event-summary,
-.mec-ai-compact .mec-ai-event-list {
-    border-color: var(--ms-line);
-    box-shadow: var(--ms-shadow)
+.mec-ai-edit-section[data-section="recurrence"] .mec-ai-repeat {
+    padding: 0;
+    background: none;
 }
 
-.mec-ai-compact .mec-ai-submit-row {
-    background: var(--ms-soft-blue)
+.mec-ai-edit-section.is-deselected .mec-ai-edit-proposed {
+    opacity: .5;
 }
 
-.mec-ai-compact .mec-ai-prompt-content textarea,
-.mec-ai-compact .mec-ai-event-editor-input,
-.mec-ai-compact .mec-ai-event-editor-date input,
-.mec-ai-compact .mec-ai-event-ticket-row input {
-    border-color: var(--ms-line-2);
-    background: var(--ms-card);
-    color: var(--ms-ink)
+.mec-ai-edit-section .mec-ai-event-ticket-row>.mec-ai-event-editor-field:first-child {
+    grid-column: 1 / -1;
 }
 
-.mec-ai-compact .mec-ai-prompt-content textarea:focus,
-.mec-ai-compact .mec-ai-event-editor-input:focus,
-.mec-ai-compact .mec-ai-event-editor-date input:focus,
-.mec-ai-compact .mec-ai-event-ticket-row input:focus {
-    border-color: var(--ms-blue);
-    box-shadow: var(--mec-ai-focus)
+/* "save first" message under the AI Mode button (outside .mec-ds) */
+.mec-ai-save-first {
+    display: block;
+    width: fit-content;
+    margin: 10px 0 0;
+    padding: 10px 14px;
+    border: 1px solid #FEF0C7;
+    border-radius: 10px;
+    background: #FFFAEB;
+    color: #B54708;
+    font-size: 13px;
+    font-weight: 500;
 }
 
-/* Notices inside the dialog: same notice style (defined above), tighter spacing */
-.mec-ai-compact :is(.mec-ai-request-notice, .mec-ai-category-result, .mec-ai-event-warnings):not(:empty) {
-    margin: 10px 0 0
+.mec-admin-dark-mode .mec-ai-save-first {
+    border-color: rgba(247, 144, 9, .35);
+    background: rgba(247, 144, 9, .13);
+    color: #F5B962;
 }

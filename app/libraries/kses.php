@@ -94,12 +94,24 @@ class MEC_kses extends MEC_base
     {
     }
 
+    /**
+     * Removes noscript tags and keeps their content.
+     * Since WordPress 7.2, wp_kses() drops everything after a noscript tag.
+     *
+     * @param string $html
+     * @return string
+     */
+    private static function strip_noscript($html)
+    {
+        return preg_replace('#</?noscript\b[^>]*>#i', '', $html);
+    }
+
     public static function full($html)
     {
         if(is_null($html)) return '';
 
         $raw_blocks = array();
-        $html = preg_replace_callback('#<(script|style)\b[^>]*>.*?</\1>#is', function($m) use (&$raw_blocks) {
+        $html = preg_replace_callback('#<(script|style|noscript)\b[^>]*>.*?</\1>#is', function($m) use (&$raw_blocks) {
             $key = '@@MEC_RAW_'.count($raw_blocks).'@@';
             $raw_blocks[$key] = $m[0];
             return $key;
@@ -111,7 +123,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_full = apply_filters('mec_kses_tags', $allowed, 'full');
         }
 
-        $html = wp_kses($html, self::$allowed_html_full);
+        $html = wp_kses(self::strip_noscript($html), self::$allowed_html_full);
 
         if(count($raw_blocks)) $html = strtr($html, $raw_blocks);
 
@@ -128,7 +140,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_page = apply_filters('mec_kses_tags', $allowed, 'page');
         }
 
-        return wp_kses($html, self::$allowed_html_page);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_page);
     }
 
     public static function form($html)
@@ -141,7 +153,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_form = apply_filters('mec_kses_tags', $allowed, 'form');
         }
 
-        return wp_kses($html, self::$allowed_html_form);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_form);
     }
 
     public static function element($html)
@@ -154,7 +166,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_element = apply_filters('mec_kses_tags', $allowed, 'element');
         }
 
-        return wp_kses($html, self::$allowed_html_element);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_element);
     }
 
     /**
@@ -172,7 +184,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_rich = apply_filters('mec_kses_tags', $allowed, 'rich');
         }
 
-        return wp_kses($html, self::$allowed_html_rich);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_rich);
     }
 
     /**
@@ -208,7 +220,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_wysiwyg = apply_filters('mec_wysiwyg_field_allowed_html', $allowed);
         }
 
-        return wp_kses($html, self::$allowed_html_wysiwyg);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_wysiwyg);
     }
 
     /**
@@ -225,7 +237,7 @@ class MEC_kses extends MEC_base
             self::$allowed_html_embed = apply_filters('mec_kses_tags', array(), 'embed');
         }
 
-        return wp_kses($html, self::$allowed_html_embed);
+        return wp_kses(self::strip_noscript($html), self::$allowed_html_embed);
     }
 
     public static function tags($tags, $context)

@@ -3978,6 +3978,25 @@ span.mec-event-title-soldout {
   margin-right: 10px;
 }
 
+/* Ticket variations: two columns with a gap (children 1-2 of the ticket are its title and fields) */
+@media (min-width: 961px) {
+  .lity-content .mec-events-meta-group-booking .mec-book-ticket-variation-wrapper.col-md-6:nth-child(odd),
+  .mec-single-event .mec-events-meta-group-booking .mec-book-ticket-variation-wrapper.col-md-6:nth-child(odd),
+  .mec-events-meta-group-booking .mec-booking-shortcode .mec-book-ticket-variation-wrapper.col-md-6:nth-child(odd) {
+    width: calc(50% - 10px);
+    margin-left: 10px;
+    margin-right: 0;
+  }
+
+  .lity-content .mec-events-meta-group-booking .mec-book-ticket-variation-wrapper.col-md-6:nth-child(even),
+  .mec-single-event .mec-events-meta-group-booking .mec-book-ticket-variation-wrapper.col-md-6:nth-child(even),
+  .mec-events-meta-group-booking .mec-booking-shortcode .mec-book-ticket-variation-wrapper.col-md-6:nth-child(even) {
+    width: calc(50% - 10px);
+    margin-left: 0;
+    margin-right: 10px;
+  }
+}
+
 .lity-content .mec-events-meta-group-booking .mec-booking-form-container>.col-md-12,
 .mec-events-meta-group-booking .mec-booking-shortcode .col-md-12.mec-ticket-subtotal-wrapper,
 .mec-single-event .mec-events-meta-group-booking .mec-booking-form-container>.col-md-12 {
@@ -5669,7 +5688,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
   font-size: 14px;
   padding-bottom: 5px;
   display: inline-block;
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
   margin: 0;
   padding: 0;
 }
@@ -5677,7 +5696,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 .mec-single-event .mec-event-meta dd,
 .mec-single-event .mec-event-meta .mec-events-event-categories a {
   font-size: 14px;
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
 }
 
 .mec-single-event .mec-event-meta .mec-location dd.author {
@@ -5703,7 +5722,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 }
 
 .mec-single-event .mec-event-meta dd a {
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
   transition: all 0.2s ease;
   -ms-word-wrap: break-word;
   word-wrap: break-word;
@@ -5730,7 +5749,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 .mec-single-event .mec-event-meta .mec-location-opening-hour span,
 .mec-single-event .mec-event-meta .mec-location-url span {
   font-size: 12px;
-  color: #a9a9a9;
+  color: var(--mec-meta-address, #525252);
   display: block;
 }
 
@@ -5748,7 +5767,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 
 .mec-single-event .mec-event-meta .mec-events-meta-group-venue .author {
   margin-bottom: 0;
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
   font-size: 13px;
 }
 
@@ -6379,6 +6398,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 .mec-single-event .mec-event-meta .mec-single-event-category .mec-events-single-section-title {
   padding: 0 10px 5px 0;
   margin-top: 0;
+  margin-bottom: 0;
   display: inline-block;
 }
 
@@ -6468,7 +6488,7 @@ mec-book-form-pay-button button#mec-book-form-back-btn-step-3 {
 .mec-single-event .mec-event-meta dd.mec-organizer-tel a {
   display: block;
   padding-right: 24px;
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
 }
 
 .mec-single-event .mec-events-meta-date i,
@@ -6486,6 +6506,10 @@ address.mec-events-address {
   line-height: 19px;
   font-style: normal;
   font-size: 12px;
+}
+
+.mec-single-event .mec-event-meta address.mec-events-address {
+  margin-bottom: 0;
 }
 
 .mec-single-event .mec-event-content dt {
@@ -6518,7 +6542,7 @@ address.mec-events-address {
   margin-top: 30px;
   margin-right: 25px;
   margin-bottom: 20px;
-  color: #8a8a8a;
+  color: var(--mec-meta-muted, #525252);
 }
 
 .mec-event-schedule-content dl {
@@ -13194,7 +13218,7 @@ body:has(.mec-fes-form, .mec-search-form) .ui-datepicker .ui-datepicker-calendar
 
 .mec-single-modern .mec-single-event-bar>div dd {
   font-size: 14px;
-  color: #8d8d8d;
+  color: var(--mec-meta-muted, #525252);
   padding-right: 34px;
   margin-bottom: 0;
 }
@@ -21135,6 +21159,13 @@ body.mec-dark-mode .mec-single-modern .mec-single-event-bar {
   border-color: #353535;
 }
 
+/* Event meta text: #525252 meets WCAG AA (7.8:1) on light boxes; dark
+   mode keeps the lighter grays, which read well on its dark boxes. */
+.mec-dark-mode {
+  --mec-meta-muted: #8d8d8d;
+  --mec-meta-address: #a9a9a9;
+}
+
 .mec-dark-mode .mec-fes-form input[type=email],
 .mec-dark-mode .mec-fes-form input[type=number],
 .mec-dark-mode .mec-fes-form input[type=password],
@@ -24610,7 +24641,7 @@ span.mec-marker-wrap,
   .mec-container,
   body [id*="mec_skin_"].mec-fluent-wrap {
     width: var(--mec-container-large-width);
-    max-width: var(--mec-container-large-width);
+    max-width: min(var(--mec-container-large-width), 100%);
   }
 }
 
@@ -26506,21 +26537,28 @@ ul#mec_loc_form_row li .mec-additional-location-remove:hover {
   outline-offset: 3px;
 }
 
-.mec-wrap .mec-calendar button.mec-has-event-a,
-.mec-wrap .mec-calendar button.mec-load-month-link {
+/*
+ * Sites often style every button inside MEC with `.mec-wrap button:not(...)`
+ * selectors carrying `!important` (themes, custom CSS copied from MEC). Those
+ * selectors have a high class specificity, so `:not(#mec-calendar-button)`
+ * (an ID that never exists) lifts these resets above any class-only rule.
+ */
+.mec-wrap .mec-calendar button.mec-has-event-a:not(#mec-calendar-button),
+.mec-wrap .mec-calendar button.mec-load-month-link:not(#mec-calendar-button) {
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   color: inherit !important;
   font: inherit !important;
+  letter-spacing: inherit !important;
   margin: 0 !important;
   padding: 0 !important;
   text-transform: inherit !important;
   cursor: pointer;
 }
 
-.mec-wrap .mec-calendar button.mec-has-event-a {
+.mec-wrap .mec-calendar button.mec-has-event-a:not(#mec-calendar-button) {
   display: block;
   width: 100%;
   height: 100%;
@@ -26528,25 +26566,340 @@ ul#mec_loc_form_row li .mec-additional-location-remove:hover {
   color: #4d4d4d !important;
 }
 
-.mec-wrap .mec-calendar .mec-has-event:hover button.mec-has-event-a,
-.mec-wrap .mec-calendar .mec-selected-day button.mec-has-event-a {
+.mec-wrap .mec-calendar .mec-has-event:hover button.mec-has-event-a:not(#mec-calendar-button),
+.mec-wrap .mec-calendar .mec-selected-day button.mec-has-event-a:not(#mec-calendar-button) {
   color: #fff !important;
 }
 
-.mec-wrap .mec-calendar.mec-event-calendar-classic .mec-selected-day button.mec-has-event-a {
+.mec-wrap .mec-calendar.mec-event-calendar-classic .mec-selected-day button.mec-has-event-a:not(#mec-calendar-button) {
   color: #4d4d4d !important;
 }
 
-.mec-wrap .mec-calendar button.mec-load-month-link {
+.mec-wrap .mec-calendar button.mec-load-month-link:not(#mec-calendar-button) {
   font-size: 12px !important;
   font-weight: 400 !important;
   line-height: 15px !important;
-  letter-spacing: 1px;
+  letter-spacing: 1px !important;
   text-transform: uppercase !important;
 }
 
-.mec-wrap .mec-calendar button.mec-has-event-a:focus-visible,
-.mec-wrap .mec-calendar button.mec-load-month-link:focus-visible {
+.mec-wrap .mec-calendar button.mec-has-event-a:not(#mec-calendar-button):focus-visible,
+.mec-wrap .mec-calendar button.mec-load-month-link:not(#mec-calendar-button):focus-visible {
   outline: 2px solid currentColor !important;
   outline-offset: 3px;
+}
+
+/* Rules the RTL file was missing: timetable week navigator, calendar side panel, time fields, section heads of the submission form */
+
+.mec-wrap .mec-timetable-week-navigator {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 14px 16px;
+  margin: 0 0 20px;
+  background: #fff;
+  border: 1px solid #e7e9ec;
+  border-radius: var(--mec-primary-border-radius);
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-load-week {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #767c84;
+  background: #f7f8fa;
+  border: 1px solid #e3e6ea;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-load-week i {
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.25s ease;
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-load-week:hover,
+.mec-wrap .mec-timetable-week-navigator .mec-load-week:focus-visible {
+  color: #fff;
+  background: var(--mec-color-skin);
+  border-color: var(--mec-color-skin);
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-previous-week:hover i,
+.mec-wrap .mec-timetable-week-navigator .mec-previous-week:focus-visible i {
+  transform: translateX(-2px);
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-next-week:hover i,
+.mec-wrap .mec-timetable-week-navigator .mec-next-week:focus-visible i {
+  transform: translateX(2px);
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-previous-week {
+  grid-column: 1;
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-next-week {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-month-label {
+  grid-column: 2;
+  margin: 0;
+  color: #3c4148;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mec-wrap .mec-timetable-week-navigator .mec-month-label:before,
+.mec-wrap .mec-timetable-week-navigator .mec-month-label:after {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  margin: 0 14px;
+  vertical-align: middle;
+  background: var(--mec-color-skin-rgba-2);
+  border-radius: 2px;
+}
+
+.mec-wrap.mec-dark-mode .mec-timetable-week-navigator {
+  background: #1f1f1f;
+  border-color: #353535;
+}
+
+.mec-wrap.mec-dark-mode .mec-timetable-week-navigator .mec-load-week {
+  color: #d2d2d2;
+  background: #282828;
+  border-color: #353535;
+}
+
+.mec-wrap.mec-dark-mode .mec-timetable-week-navigator .mec-month-label {
+  color: #d2d2d2;
+}
+
+@media only screen and (max-width: 479px) {
+  .mec-wrap .mec-timetable-week-navigator {
+    padding: 10px 12px;
+  }
+  .mec-wrap .mec-timetable-week-navigator .mec-load-week {
+    width: 32px;
+    height: 32px;
+  }
+  .mec-wrap .mec-timetable-week-navigator .mec-month-label {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .mec-wrap .mec-timetable-week-navigator .mec-month-label:before,
+  .mec-wrap .mec-timetable-week-navigator .mec-month-label:after {
+    width: 12px;
+    margin: 0 8px;
+  }
+}
+
+.mec-calendar .mec-calendar-topsec>.mec-calendar-side {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.mec-calendar .mec-calendar-topsec>.mec-calendar-events-side {
+  display: block;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+@media only screen and (max-width: 767px) {
+  .mec-calendar .mec-calendar-topsec>.mec-calendar-side,
+  .mec-calendar .mec-calendar-topsec>.mec-calendar-events-side {
+    flex: 0 0 auto;
+  }
+}
+
+.mec-time-combo-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mec-time-combo {
+  width: 130px;
+  padding: 6px 8px 6px 26px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: #fff;
+}
+
+.mec-time-clear {
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 5px;
+  font-size: 15px;
+  line-height: 1;
+  color: #8c8c8c;
+  display: none;
+}
+
+.mec-time-clear:hover {
+  color: #1d2327;
+}
+
+.mec-time-dd {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 99999;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 2px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+
+.mec-time-dd ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mec-time-dd li {
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #1d2327;
+}
+
+.mec-time-dd li:hover,
+.mec-time-dd li.mec-time-dd-active {
+  background: #f0f5fa;
+  color: #111827;
+}
+
+.mec-hourly-time-wrap {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+}
+
+.mec-hourly-time-wrap .mec-hourly-time {
+  width: 100%;
+  padding: 6px 8px 6px 26px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.mec-fes-form .mec-field__control p {
+  flex: 1 0 100%;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--mec-fes-text);
+}
+
+.mec-fes-form .mec_faq_row .mec-faq-actions {
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.mec-fes-form .mec-fes-section-head {
+  position: relative;
+  margin: 0;
+}
+
+.mec-fes-form .mec-fes-section-head .mec-backend-tab {
+  position: absolute;
+  top: 25px;
+  inset-inline-end: 0;
+  transform: translateY(-50%);
+}
+
+/* Front-end submission form: keep the help icon on the field's line and the clear button centred in time fields */
+.mec-fes-form .mec-time-combo-wrap {
+  margin-bottom: 20px;
+}
+
+.mec-fes-form .mec-time-combo-wrap > input.mec-time-combo,
+.mec-fes-form .mec-time-combo-wrap > input[type="text"] {
+  margin-bottom: 0 !important;
+}
+
+.mec-fes-form input#mec_exceptions_not_in_days_date {
+  flex: 1 1 120px;
+}
+
+.mec-fes-form input#mec_currency_currency_symptom {
+  display: inline-block;
+  box-sizing: border-box;
+  width: calc(100% - 40px) !important;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+/* Booking calendar dropdown: shrink with the form on phones instead of running over its border */
+.mec-book-first .mec-booking-calendar-wrapper .mec-select-date-calendar-dropdown-wrapper {
+  max-width: 100%;
+}
+
+.mec-book-first .mec-booking-calendar-wrapper .mec-select-date-calendar-dropdown .mec-select-date-calendar-formatted-date {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+/* Submission form on phones: lists stay inside their box */
+.mec-fes-form .mec-field__control > select,
+.mec-fes-form .mec-field__control > .select2-container {
+  max-width: min(410px, 100%);
+  min-width: 0;
+}
+
+/* Submission form: organizer payment credentials */
+.mec-fes-form .mec-gateway-options-form .mec-form-row {
+  margin-bottom: 14px;
+}
+
+.mec-fes-form .mec-gateway-options-form input[type="password"],
+.mec-fes-form .mec-gateway-options-form input[type="text"] {
+  margin-bottom: 4px !important;
+}
+
+.mec-fes-form .mec-gateway-options-form .mec-show-hide-password {
+  display: inline-block;
+  color: var(--mec-fes-main-color);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mec-fes-form .mec-gateway-options-form .mec-col-9 > p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.mec-fes-form .mec-gateway-options-form .mec-col-9 > p code {
+  overflow-wrap: anywhere;
 }

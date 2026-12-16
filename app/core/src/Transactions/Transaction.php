@@ -114,6 +114,25 @@ class Transaction
         }
     }
 
+    /**
+     * Transaction ids name WordPress options, so an id from a request must never reach another option
+     *
+     * @param mixed $transaction_id
+     * @return bool
+     */
+    public static function is_valid_id($transaction_id)
+    {
+        if (!is_string($transaction_id) || $transaction_id === '') return false;
+
+        // Generated ids and The Events Calendar imports
+        if (preg_match('/^(?:[A-Z]{3}[0-9]+|TEC[0-9a-f]{17})$/D', $transaction_id)) return true;
+
+        // Custom ids from CSV imports
+        $data = get_option($transaction_id, null);
+
+        return is_array($data) && isset($data['event_id']);
+    }
+
     public static function generate_transaction_id()
     {
 
@@ -193,6 +212,8 @@ class Transaction
     private function get_saved_data()
     {
 
+        if (!static::is_valid_id($this->transaction_id)) return [];
+
         $data = get_option($this->transaction_id, []);
 
         return is_array($data) ? $data : [];
@@ -207,6 +228,8 @@ class Transaction
      */
     public function update_data($reset_cache = true)
     {
+
+        if (!static::is_valid_id($this->transaction_id)) return $this->transaction_id;
 
         // Transaction data can be sizable; store it as a non-autoloaded option to keep page loads fast.
         update_option($this->transaction_id, $this->data, 'no');
@@ -1502,7 +1525,8 @@ class Transaction
 
             $this->data['timestamps'] = $ticket_dates;
             $this->data['all_dates'] = $ticket_dates;
-            $this->data['date'] = current($ticket_dates);
+            // current([]) is false — never persist a boolean date.
+            $this->data['date'] = !empty($ticket_dates) ? current($ticket_dates) : '';
         }
 
         if ($update)
@@ -1979,9 +2003,6 @@ class Transaction
         }
 
         $attendees = $this->get_tickets();
-        $attention_date = $this->get_date();
-        $attention_times = explode(':', $attention_date);
-        $date = date('Y-m-d H:i:s', trim($attention_times[0]));
 
         // Is there any attendee?
         if (!count($attendees))
@@ -1992,6 +2013,23 @@ class Transaction
                 __('There is no attendee for booking!', 'modern-events-calendar-lite')
             );
         }
+
+        // Never call date() on an empty/invalid occurrence — that fatals on PHP 8+
+        // and must not fall back to "now" (wrong occurrence).
+        $attention_date = $this->get_date();
+        $attention_times = explode(':', (string) $attention_date);
+        $raw_timestamp = isset($attention_times[0]) ? trim((string) $attention_times[0]) : '';
+
+        if ($raw_timestamp === '' || !is_numeric($raw_timestamp))
+        {
+
+            return new \WP_Error(
+                'INVALID_DATE',
+                __('Booking occurrence date is missing or invalid.', 'modern-events-calendar-lite')
+            );
+        }
+
+        $date = date('Y-m-d H:i:s', (int) $raw_timestamp);
 
         $main_attendee = isset($attendees[0]) ? $attendees[0] : [];
         $name = $main_attendee['name'] ?? '';
@@ -2052,7 +2090,14 @@ class Transaction
         $product_ids = [];
         $tax_inclusion_type = \MEC\Settings\Settings::getInstance()->get_settings('tax_inclusion') !== null && trim(\MEC\Settings\Settings::getInstance()->get_settings('tax_inclusion')) ? \MEC\Settings\Settings::getInstance()->get_settings('tax_inclusion') : 'excluded';
 
-        $saved_data = $this->get_saved_data();
+        // Use in-memory transaction data for the write-back. A fresh get_saved_data()
+        // re-read can diverge from $this->data and wipe tickets/date after products are built.
+        $saved_data = $this->get_data();
+        if (!is_array($saved_data))
+        {
+            $saved_data = [];
+        }
+
         $tickets_details = $this->get_tickets_details();
         foreach ($tickets_details as $ticket_detail)
         {
@@ -2075,6 +2120,15 @@ class Transaction
             {
 
                 $product_id = $this->create_ticket_product($ticket_detail, $update);
+
+                if (!isset($saved_data['tickets'][$attendee_key]) || !is_array($saved_data['tickets'][$attendee_key]))
+                {
+                    $saved_data['tickets'][$attendee_key] = [];
+                }
+                if (!isset($saved_data['tickets'][$attendee_key]['product_ids']) || !is_array($saved_data['tickets'][$attendee_key]['product_ids']))
+                {
+                    $saved_data['tickets'][$attendee_key]['product_ids'] = [];
+                }
 
                 $saved_data['tickets'][$attendee_key]['product_ids'][$date] = $product_id;
             }

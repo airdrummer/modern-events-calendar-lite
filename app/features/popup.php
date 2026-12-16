@@ -71,6 +71,8 @@ class MEC_feature_popup extends MEC_base
         // Verify that the nonce is valid.
         if (!wp_verify_nonce($wpnonce, 'mec_shortcode_popup')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
+        if (!current_user_can('publish_posts')) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
+
         $params = (isset($_POST['shortcode']) and is_array($_POST['shortcode'])) ? $this->main->sanitize_deep_array($_POST['shortcode']) : [];
 
         $skin = isset($params['skin']) ? sanitize_text_field($params['skin']) : 'list';
@@ -667,6 +669,10 @@ class MEC_feature_popup extends MEC_base
 
     public function save_category()
     {
+        $nonce = isset($_POST['_mecnonce']) ? sanitize_text_field(wp_unslash($_POST['_mecnonce'])) : '';
+        $taxonomy = get_taxonomy('mec_category');
+        if (!wp_verify_nonce($nonce, 'mec_event_popup') || !$taxonomy || !current_user_can($taxonomy->cap->edit_terms)) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
+
         $category = isset($_POST['category']) ? sanitize_text_field($_POST['category']) : '';
 
         $term = term_exists($category, 'mec_category');

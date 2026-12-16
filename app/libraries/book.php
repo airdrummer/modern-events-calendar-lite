@@ -316,7 +316,7 @@ class MEC_book extends MEC_base
      */
     public function get_transaction($transaction_id)
     {
-        return get_option($transaction_id, []);
+        return Transaction::is_valid_id($transaction_id) ? get_option($transaction_id, []) : [];
     }
 
     /**
@@ -337,6 +337,8 @@ class MEC_book extends MEC_base
      */
     public function update_transaction($transaction_id, $data)
     {
+        if (!Transaction::is_valid_id($transaction_id)) return;
+
         update_option($transaction_id, $data, 'no');
 
         if ($transaction_id)
@@ -358,7 +360,7 @@ class MEC_book extends MEC_base
     {
         // Check Transaction State
         $db = $this->main->getDB();
-        $db_transaction_ids = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key` = 'mec_transaction_id' AND `meta_value` = '$transaction_id'");
+        $db_transaction_ids = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_key` = 'mec_transaction_id' AND `meta_value` = '" . esc_sql($transaction_id) . "'");
 
         foreach ($db_transaction_ids as $db_transaction_id)
         {
@@ -380,6 +382,7 @@ class MEC_book extends MEC_base
         if (!isset($values['post_status'])) $values['post_status'] = 'publish';
 
         $book_id = wp_insert_post($values);
+        if (!$book_id) return false;
 
         // Delete Cache
         delete_transient('all_sold_tickets_' . $event_id);

@@ -67,6 +67,9 @@ class MEC_feature_events extends MEC_base
         $this->factory->action('post_submitbox_misc_actions', [$this, 'submitbox_duplicate_link']);
 
         $this->factory->action('add_meta_boxes', [$this, 'register_meta_boxes'], 1);
+        $this->factory->filter('disable_months_dropdown', function ($disabled, $post_type) {
+            return $disabled || $post_type === $this->PT;
+        }, 10, 2);
         $this->factory->action('restrict_manage_posts', [$this, 'add_filters']);
         $this->factory->action('manage_posts_extra_tablenav', [$this, 'add_buttons']);
         if (is_admin()) $this->factory->action('pre_get_posts', [$this, 'filter']);
@@ -452,44 +455,7 @@ class MEC_feature_events extends MEC_base
      */
     public function tag_mec_metaboxes()
     {
-        global $wp_meta_boxes;
-
-        if(empty($wp_meta_boxes[$this->PT]) || !is_array($wp_meta_boxes[$this->PT])) return;
-
-        $taxonomy_boxes = [];
-        foreach(get_object_taxonomies($this->PT) as $taxonomy)
-        {
-            $taxonomy_boxes[] = $taxonomy . 'div';
-            $taxonomy_boxes[] = 'tagsdiv-' . $taxonomy;
-        }
-
-        foreach($wp_meta_boxes[$this->PT] as $priorities)
-        {
-            if(!is_array($priorities)) continue;
-
-            foreach($priorities as $boxes)
-            {
-                if(!is_array($boxes)) continue;
-
-                foreach($boxes as $id => $box)
-                {
-                    if(!$box || in_array($id, $taxonomy_boxes, true)) continue;
-
-                    $callback = $box['callback'] ?? null;
-                    $owner = (is_array($callback) && isset($callback[0])) ? (is_object($callback[0]) ? get_class($callback[0]) : (string) $callback[0]) : '';
-
-                    $is_mec = (stripos((string) $id, 'modern-events-calendar-lite') === 0) || (strpos($owner, 'MEC') === 0);
-                    $is_mec = (bool) apply_filters('mec_is_mec_metabox', $is_mec, $id, $box);
-                    if(!$is_mec) continue;
-
-                    add_filter('postbox_classes_' . $this->PT . '_' . $id, function ($classes)
-                    {
-                        $classes[] = 'mec-metabox';
-                        return $classes;
-                    });
-                }
-            }
-        }
+        $this->main->tag_mec_metaboxes($this->PT);
     }
 
     /**
@@ -2330,23 +2296,18 @@ class MEC_feature_events extends MEC_base
 
         $partial_payment = $this->getPartialPayment();
         $fes_booking_pp = $partial_payment->is_fes_pp_section_enabled();
+
+        $show_dspe = !empty($this->settings['booking_date_selection_per_event']) && (!$FES || $fes_booking_dspe);
+        $show_dpur = $dpur_status && (!$FES || $fes_booking_dpur);
+        $show_lftp = !empty($this->settings['last_few_tickets_percentage_per_event']) || ($FES && $fes_booking_lftp);
+        $show_typ = !empty($this->settings['thankyou_page_per_event']) && (!$FES || $fes_booking_typ);
         ?>
         <div id="mec-booking">
-            <?php if (!$FES or ($FES and ($fes_booking_tbl or $fes_booking_mtpb or $fes_booking_dpur or $fes_booking_bao or $fes_booking_io or $fes_booking_aa or $fes_booking_lftp or $fes_booking_typ or $fes_booking_bbl or $fes_booking_pp))): ?>
+            <?php if (!$FES || $fes_booking_tbl || $fes_booking_mtpb || $show_dspe || $show_dpur || $fes_booking_bao || $fes_booking_io || $fes_booking_aa || $show_lftp || $show_typ || $fes_booking_bbl || $fes_booking_pp || $fes_booking_tubl): ?>
                 <div class="mec-booking-tab-content mec-tab-active mec-fes-booking-options mec-meta-box-fields mec-panel"
                      id="mec_meta_box_booking_options">
 
-                    <div class="mec-backend-tab-wrap mec-basvanced-toggle" data-for="#mec-booking" >
-                            <div class="mec-backend-tab">
-                                <div
-                                    class="mec-backend-tab-item mec-b-active-tab"><?php esc_html_e('Basic', 'modern-events-calendar-lite'); ?></div>
-                                <div class="mec-backend-tab-item"><?php esc_html_e('Advanced', 'modern-events-calendar-lite'); ?></div>
-                            </div>
-                        </div>
-
-                    <div class="mec-panel__head">
-                        <h4 class="mec-panel__title"><?php esc_html_e('Booking Options', 'modern-events-calendar-lite'); ?></h4>
-                    </div>
+                    <?php FormBuilder::booking_section_header(__('Booking Options', 'modern-events-calendar-lite'), '#mec-booking'); ?>
 
                     <div class="mec-basvanced-basic">
                         <?php
@@ -2365,13 +2326,13 @@ class MEC_feature_events extends MEC_base
                     </div>
                     <div class="mec-basvanced-advanced w-hidden">
                         <?php
-                        if (isset($this->settings['booking_date_selection_per_event']) and $this->settings['booking_date_selection_per_event'] and (!$FES or ($FES and $fes_booking_dspe)))
+                        if ($show_dspe)
                         {
 
                             FormBuilder::booking_date_selection($post);
                         }
 
-                        if ($dpur_status and (!$FES or ($FES and $fes_booking_dpur)))
+                        if ($show_dpur)
                         {
 
                             FormBuilder::discount_per_user_roles($post);
@@ -2395,13 +2356,13 @@ class MEC_feature_events extends MEC_base
                             FormBuilder::automatic_approval($post);
                         }
 
-                        if ((isset($this->settings['last_few_tickets_percentage_per_event']) && $this->settings['last_few_tickets_percentage_per_event']) or ($FES and $fes_booking_lftp))
+                        if ($show_lftp)
                         {
 
                             FormBuilder::last_few_tickets_percentage($post);
                         }
 
-                        if ((isset($this->settings['thankyou_page_per_event']) && $this->settings['thankyou_page_per_event']) && (!$FES || $fes_booking_typ))
+                        if ($show_typ)
                         {
 
                             FormBuilder::thankyou_page($post);
@@ -3453,6 +3414,47 @@ class MEC_feature_events extends MEC_base
         }
     }
 
+    private function selected_event_month()
+    {
+        $month = $_GET['mec_event_month'] ?? '';
+        return is_string($month) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month) ? $month : '';
+    }
+
+    private function event_month_dropdown()
+    {
+        global $wpdb;
+
+        $status = ($_GET['post_status'] ?? '') === 'trash' ? "posts.post_status = 'trash'" : "posts.post_status NOT IN ('auto-draft', 'trash')";
+        $ranges = $wpdb->get_results($wpdb->prepare(
+            "SELECT SUBSTR(dates.dstart, 1, 7) AS first_month, SUBSTR(MAX(dates.dend), 1, 7) AS last_month
+            FROM {$wpdb->prefix}mec_dates AS dates INNER JOIN {$wpdb->posts} AS posts ON posts.ID = dates.post_id
+            WHERE posts.post_type = %s AND $status AND dates.dstart >= '1000-01-01' AND dates.dend >= dates.dstart
+            GROUP BY first_month",
+            $this->PT
+        ));
+
+        $selected = $this->selected_event_month();
+        $months = $selected ? [$selected => true] : [];
+        foreach ($ranges as $range)
+        {
+            // Include months covered by an occurrence that started in an earlier month.
+            $last = new DateTimeImmutable($range->last_month . '-01');
+            for ($date = new DateTimeImmutable($range->first_month . '-01'); $date <= $last; $date = $date->modify('+1 month'))
+            {
+                $months[$date->format('Y-m')] = true;
+            }
+        }
+        krsort($months);
+
+        echo '<label for="mec_event_month" class="screen-reader-text">' . esc_html__('Event Month', 'modern-events-calendar-lite') . '</label>';
+        echo '<select name="mec_event_month" id="mec_event_month"><option value="">' . esc_html__('All event months', 'modern-events-calendar-lite') . '</option>';
+        foreach (array_keys($months) as $month)
+        {
+            echo '<option value="' . esc_attr($month) . '"' . selected($selected, $month, false) . '>' . esc_html(date_i18n('F Y', strtotime($month . '-01 UTC'))) . '</option>';
+        }
+        echo '</select>';
+    }
+
     /**
      * Add filter options in manage events page
      *
@@ -3463,6 +3465,8 @@ class MEC_feature_events extends MEC_base
     public function add_filters($post_type)
     {
         if ($post_type != $this->PT) return;
+
+        $this->event_month_dropdown();
 
         $datepicker_format = 'Y-m-d';
         $start_date = isset($_GET['mec_start_date']) ? $_GET['mec_start_date'] : '';
@@ -3785,6 +3789,20 @@ class MEC_feature_events extends MEC_base
 
         if (count($meta_query)) $query->set('meta_query', $meta_query);
         if (count($order_query)) $query->set('orderby', $order_query);
+
+        global $pagenow, $wpdb;
+        if ($pagenow !== 'edit.php' || !$query->is_main_query() || !($month = $this->selected_event_month())) return;
+
+        $start = new DateTimeImmutable($month . '-01');
+        $condition = $wpdb->prepare(
+            " AND EXISTS (SELECT 1 FROM {$wpdb->prefix}mec_dates AS dates
+            WHERE dates.post_id = {$wpdb->posts}.ID AND dates.dstart <= %s AND dates.dend >= %s)",
+            $start->format('Y-m-t'),
+            $start->format('Y-m-d')
+        );
+        $this->factory->filter('posts_where', static function ($where, $posts_query) use ($query, $condition) {
+            return $posts_query === $query ? $where . $condition : $where;
+        }, 10, 2);
     }
 
     public function add_bulk_actions()
@@ -4556,6 +4574,10 @@ class MEC_feature_events extends MEC_base
         // Verify that the nonce is valid.
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_event_gallery_image_upload')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
+        if (!class_exists('MEC_feature_fes')) MEC::import('app.features.fes');
+        $fes = new MEC_feature_fes();
+        if (!$fes->current_user_can_upload_files()) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS', 'message' => esc_html__('You are not allowed to upload files.', 'modern-events-calendar-lite')]);
+
         $images = isset($_FILES['images']) && is_array($_FILES['images']) ? $_FILES['images'] : [];
 
         // No file
@@ -4569,11 +4591,11 @@ class MEC_feature_events extends MEC_base
         }
 
         // Upload Restrictions
-        $max_file_size = isset($this->settings['fes_max_file_size']) ? (int) ($this->settings['fes_max_file_size'] * 1000) : (5000 * 1000);
         $allowed = ['jpeg', 'jpg', 'png', 'gif', 'webp'];
 
         $success = 0;
         $data = [];
+        $error = '';
 
         $count = count($images['name']);
         for ($i = 0; $i < $count; $i++)
@@ -4586,20 +4608,28 @@ class MEC_feature_events extends MEC_base
                 'size' => $images['size'][$i],
             ];
 
-            $ex = explode('.', $image['name']);
-            $extension = end($ex);
+            // Basic rate limiting
+            if ($fes->fes_upload_rate_limited())
+            {
+                $error = esc_html__('Too many uploads. Please wait a few minutes and try again.', 'modern-events-calendar-lite');
+                break;
+            }
 
-            // Invalid Extension
-            if (!in_array(strtolower($extension), $allowed)) continue;
-
-            // Invalid Size
-            if ($image['size'] > $max_file_size) continue;
+            // Name, size and content checks
+            $image = $fes->fes_upload_prepare($image, $allowed);
+            if (is_wp_error($image))
+            {
+                $error = $image->get_error_message();
+                continue;
+            }
 
             $uploaded = wp_handle_upload($image, ['test_form' => false]);
 
             if ($uploaded and !isset($uploaded['error']))
             {
                 $success = 1;
+                $fes->fes_upload_count();
+
                 $attachment = [
                     'post_mime_type' => $uploaded['type'],
                     'post_title' => '',
@@ -4620,7 +4650,7 @@ class MEC_feature_events extends MEC_base
             }
         }
 
-        $message = $success ? esc_html__('The images are uploaded!', 'modern-events-calendar-lite') : esc_html__('An error occurred!', 'modern-events-calendar-lite');
+        $message = $success ? esc_html__('The images are uploaded!', 'modern-events-calendar-lite') : ($error ?: esc_html__('An error occurred!', 'modern-events-calendar-lite'));
 
         $this->main->response(['success' => $success, 'message' => $message, 'data' => $data]);
     }
@@ -4634,6 +4664,8 @@ class MEC_feature_events extends MEC_base
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_move_bookings')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
         $event_id = isset($_POST['id']) ? (int) sanitize_text_field($_POST['id']) : 0;
+        if (!$this->main->user_can_manage_event($event_id)) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
+
         $from = isset($_POST['from']) ? (int) sanitize_text_field($_POST['from']) : 0;
         $to_start = isset($_POST['to']) ? (int) sanitize_text_field($_POST['to']) : 0;
 
@@ -4662,6 +4694,8 @@ class MEC_feature_events extends MEC_base
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_manage_bookings')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
         $event_id = isset($_POST['id']) ? (int) sanitize_text_field($_POST['id']) : 0;
+        if (!$this->main->user_can_manage_event($event_id)) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
+
         $mode = isset($_POST['mode']) ? sanitize_text_field($_POST['mode']) : 'cancel';
         $date = isset($_POST['date']) ? (int) sanitize_text_field($_POST['date']) : 0;
 

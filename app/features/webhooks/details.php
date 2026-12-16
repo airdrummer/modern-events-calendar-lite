@@ -7,11 +7,12 @@ defined('MECEXEC') or die();
 $hook = get_post_meta($post->ID, 'mec_hook', true);
 $method = get_post_meta($post->ID, 'mec_method', true);
 $url = get_post_meta($post->ID, 'mec_url', true);
+$secret = get_post_meta($post->ID, 'mec_secret', true);
 ?>
 <div class="mec-webhook-metabox mec-details">
     <div class="mec-form-row">
         <h3><?php esc_html_e('Hook', 'modern-events-calendar-lite'); ?></h3>
-        <select class="mec-col-2" name="mec[hook]" title="<?php esc_attr_e('Hook', 'modern-events-calendar-lite'); ?>">
+        <select class="mec-col-4" name="mec[hook]" title="<?php esc_attr_e('Hook', 'modern-events-calendar-lite'); ?>">
             <option value="mec_booking_confirmed" <?php echo ($hook === 'mec_booking_confirmed' ? 'selected' : ''); ?>><?php esc_html_e('Booking Confirmed', 'modern-events-calendar-lite'); ?></option>
             <option value="mec_booking_verified" <?php echo ($hook === 'mec_booking_verified' ? 'selected' : ''); ?>><?php esc_html_e('Booking Verified', 'modern-events-calendar-lite'); ?></option>
             <option value="mec_booking_added" <?php echo ($hook === 'mec_booking_added' ? 'selected' : ''); ?>><?php esc_html_e('Booking Added', 'modern-events-calendar-lite'); ?></option>
@@ -30,6 +31,12 @@ $url = get_post_meta($post->ID, 'mec_url', true);
         <input class="mec-col-6" type="url" name="mec[url]" value="<?php echo esc_url_raw($url); ?>" title="<?php esc_attr_e('URL to send the request', 'modern-events-calendar-lite'); ?>" placeholder="<?php esc_attr_e('URL to send the request', 'modern-events-calendar-lite'); ?>">
 
         <p class="description"><?php esc_html_e('MEC will send the data to your target as plain form data', 'modern-events-calendar-lite'); ?></p>
+    </div>
+
+    <div class="mec-form-row">
+        <h3><?php esc_html_e('Signing Secret', 'modern-events-calendar-lite'); ?></h3>
+        <input class="mec-col-6" type="text" name="mec[secret]" value="<?php echo esc_attr($secret); ?>" autocomplete="off" title="<?php esc_attr_e('Signing Secret', 'modern-events-calendar-lite'); ?>" placeholder="<?php esc_attr_e('Generated automatically after saving', 'modern-events-calendar-lite'); ?>">
+        <p class="description"><?php esc_html_e('Every request carries X-MEC-Signature (sha256=HMAC of "{X-MEC-Timestamp}.{body}" using this secret) and X-MEC-Delivery-Id. Verify them on the receiving side and reject old timestamps.', 'modern-events-calendar-lite'); ?></p>
     </div>
 
     <?php

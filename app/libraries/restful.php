@@ -71,6 +71,15 @@ class MEC_restful extends MEC_base
         // Set Current User if Token Provided
         $this->is_user_token_valid($request, $request->get_header('mec-user'));
 
+        // Event routes only expose published events to their owner and those who can edit them
+        $url_params = $request->get_url_params();
+        $post = isset($url_params['id']) ? get_post((int) $url_params['id']) : null;
+
+        if ($post && $post->post_type === \MEC\Base::get_main()->get_main_post_type() && $post->post_status !== 'publish' && !current_user_can('edit_post', $post->ID) && !\MEC\Base::get_main()->user_can_manage_event($post->ID))
+        {
+            return new WP_Error('mec_event_not_found', esc_html__('Event not found.', 'modern-events-calendar-lite'), ['status' => 404]);
+        }
+
         return true;
     }
 

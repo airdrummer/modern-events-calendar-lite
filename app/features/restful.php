@@ -46,6 +46,89 @@ class MEC_feature_restful extends MEC_base
         if (!isset($this->settings['restful_api_status']) || !$this->settings['restful_api_status']) return;
 
         $this->factory->action('rest_api_init', [$this, 'register']);
+        $this->factory->filter('rest_pre_dispatch', [$this, 'rate_limit'], 10, 3);
+        $this->factory->filter('rest_post_dispatch', [$this, 'rate_limit_headers'], 10, 3);
+    }
+
+    /**
+     * Rate limit key => state for the current request (used to emit headers).
+     * @var array|null
+     */
+    private $rate_state = null;
+
+    /**
+     * Is this request addressed to a MEC REST route?
+     * @param WP_REST_Request $request
+     * @return bool
+     */
+    private function is_mec_route($request)
+    {
+        $route = ltrim((string) $request->get_route(), '/');
+        return (strpos($route, 'mec/') === 0);
+    }
+
+    /**
+     * Fixed-window rate limiter for MEC REST routes, per client IP.
+     * Defaults: 120 requests per 60 seconds. Tune or disable with the
+     * "mec_rest_rate_limit" filter (return ['limit' => 0] to disable).
+     *
+     * @param mixed $result
+     * @param WP_REST_Server $server
+     * @param WP_REST_Request $request
+     * @return mixed
+     */
+    public function rate_limit($result, $server, $request)
+    {
+        if ($result !== null or !$this->is_mec_route($request)) return $result;
+
+        $config = apply_filters('mec_rest_rate_limit', ['limit' => 120, 'window' => 60], $request);
+        $limit = isset($config['limit']) ? (int) $config['limit'] : 0;
+        $window = isset($config['window']) ? max(1, (int) $config['window']) : 60;
+
+        // Disabled, or administrators
+        if ($limit <= 0 or current_user_can('manage_options')) return $result;
+
+        // REMOTE_ADDR on purpose: forwarded headers are client-controlled. Sites behind a proxy can map the real IP with the filter.
+        $ip = apply_filters('mec_rest_rate_limit_ip', isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown', $request);
+
+        $bucket = (int) floor(time() / $window);
+        $key = 'mec_rl_' . md5($ip . '|' . $bucket);
+
+        $count = (int) get_transient($key) + 1;
+        set_transient($key, $count, $window + 5);
+
+        $this->rate_state = [
+            'limit' => $limit,
+            'remaining' => max(0, $limit - $count),
+            'reset' => (($bucket + 1) * $window) - time(),
+        ];
+
+        if ($count > $limit)
+        {
+            $error = new WP_Error('mec_rate_limited', esc_html__('Too many requests. Please try again later.', 'modern-events-calendar-lite'), ['status' => 429]);
+            return $error;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Adds rate limit headers to MEC REST responses
+     * @param WP_REST_Response|mixed $response
+     * @param WP_REST_Server $server
+     * @param WP_REST_Request $request
+     * @return mixed
+     */
+    public function rate_limit_headers($response, $server, $request)
+    {
+        if ($this->rate_state === null or !($response instanceof WP_REST_Response)) return $response;
+
+        $response->header('X-RateLimit-Limit', (string) $this->rate_state['limit']);
+        $response->header('X-RateLimit-Remaining', (string) $this->rate_state['remaining']);
+        $response->header('X-RateLimit-Reset', (string) $this->rate_state['reset']);
+        if ($this->rate_state['remaining'] <= 0) $response->header('Retry-After', (string) $this->rate_state['reset']);
+
+        return $response;
     }
 
     public function register()
@@ -978,6 +1061,16 @@ class MEC_feature_restful extends MEC_base
 
     public function create_event(WP_REST_Request $request, $event_id = null): WP_REST_Response
     {
+        // New events follow the same submission rules as the frontend form. Editing is already checked by edit_event()
+        if (!$event_id && !current_user_can('edit_posts'))
+        {
+            if (!class_exists('MEC_feature_fes')) MEC::import('app.features.fes');
+            if (!(new MEC_feature_fes())->current_user_can_upsert_event(-1)) return $this->restful->response([
+                'data' => new WP_Error('401', esc_html__("You're not authorized to create events!", 'modern-events-calendar-lite')),
+                'status' => 401,
+            ]);
+        }
+
         $vars = $request->get_params();
 
         $tax = isset($vars['taxonomies']) && is_array($vars['taxonomies']) ? $vars['taxonomies'] : [];

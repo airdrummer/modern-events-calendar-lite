@@ -79,8 +79,7 @@ do_action('mec_list_skin_head');
 
     <?php if($this->sf_status) echo MEC_kses::full($this->sf_search_form()); ?>
 
-    <?php if($this->found): ?>
-    <?php if($this->map_on_top == '1'): ?>
+    <?php if($this->found && $this->map_on_top == '1'): ?>
         <div class="mec-wrap mec-skin-map-container <?php echo esc_attr($this->html_class); ?>" id="mec_skin_<?php echo esc_attr($this->id); ?>">
             <div class="mec-googlemap-skin" id="mec_googlemap_canvas<?php echo esc_attr($this->id); ?>" style="height: 500px;">
             <?php
@@ -92,16 +91,11 @@ do_action('mec_list_skin_head');
         </div>
     <?php endif; ?>
     <div class="mec-skin-list-events-container<?php if($this->style == 'accordion' and $this->toggle_month_divider and $this->month_divider) echo ' mec-toggle-month-divider'; ?>" id="mec_skin_events_<?php echo esc_attr($this->id); ?>">
-        <?php echo MEC_kses::full($items_html); ?>
+        <?php if($this->found) echo MEC_kses::full($items_html); ?>
     </div>
-    <div class="mec-skin-list-no-events-container mec-util-hidden" id="mec_skin_no_events_<?php echo esc_attr($this->id); ?>">
+    <div class="mec-skin-list-no-events-container<?php if($this->found) echo ' mec-util-hidden'; ?>" id="mec_skin_no_events_<?php echo esc_attr($this->id); ?>">
         <?php $this->main->display_not_found_message(); ?>
     </div>
-    <?php else: ?>
-    <div class="mec-skin-list-events-container<?php if($this->style == 'accordion' and $this->toggle_month_divider and $this->month_divider) echo ' mec-toggle-month-divider'; ?>" id="mec_skin_events_<?php echo esc_attr($this->id); ?>">
-        <?php $this->main->display_not_found_message(); ?>
-    </div>
-    <?php endif; ?>
 
     <?php echo $this->get_pagination_bar(); ?>
 

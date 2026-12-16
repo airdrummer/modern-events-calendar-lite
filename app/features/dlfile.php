@@ -92,6 +92,9 @@ class MEC_feature_dlfile extends MEC_base
         // Verify that the nonce is valid.
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_downloadable_file_upload')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
 
+        if (!class_exists('MEC_feature_fes')) MEC::import('app.features.fes');
+        if (!(new MEC_feature_fes())->current_user_can_upload_files()) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS', 'message' => esc_html__('You are not allowed to upload files.', 'modern-events-calendar-lite')]);
+
         $uploaded_file = $_FILES['file'] ?? null;
 
         // No file
@@ -170,6 +173,9 @@ class MEC_feature_dlfile extends MEC_base
 
         // Verify that the nonce is valid.
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_public_download_module_file_upload')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
+
+        if (!class_exists('MEC_feature_fes')) MEC::import('app.features.fes');
+        if (!(new MEC_feature_fes())->current_user_can_upload_files()) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS', 'message' => esc_html__('You are not allowed to upload files.', 'modern-events-calendar-lite')]);
 
         $uploaded_file = $_FILES['file'] ?? null;
 

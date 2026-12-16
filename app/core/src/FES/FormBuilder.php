@@ -3335,8 +3335,8 @@ $interval_unit_map = [
             <?php endif; ?>
 
             <div id="mec_meta_box_reg_fields_form">
-                <div class="mec-form-row">
-                    <label class="label-checkbox reg_fields_global_inheritance_label">
+                <div class="mec-form-row mec-field mec-field--check">
+                    <label class="mec-check reg_fields_global_inheritance_label">
                         <input type="hidden" name="mec[reg_fields_global_inheritance]" value="0" />
                         <input onchange="jQuery('#mec_regform_container_toggle').toggle();" value="1" type="checkbox"
                             name="mec[reg_fields_global_inheritance]"
@@ -3344,7 +3344,8 @@ $interval_unit_map = [
                             if ($global_inheritance) {
                                 echo 'checked="checked"';
                             }
-                            ?> /><?php esc_html_e('Inherit from global options', 'modern-events-calendar-lite'); ?>
+                            ?> />
+                        <span><?php esc_html_e('Inherit from global options', 'modern-events-calendar-lite'); ?></span>
                     </label>
                 </div>
                 <?php do_action('mec_meta_box_reg_fields_form', $post->ID); ?>
@@ -3849,8 +3850,6 @@ $interval_unit_map = [
             return;
         }
 
-        $FES = !is_admin();
-
         // MEC Main
         $main = \MEC\Base::get_main();
 
@@ -3874,15 +3873,7 @@ $interval_unit_map = [
     ?>
         <div class="mec-meta-box-fields mec-booking-tab-content mec-fes-tickets mec-panel" id="mec-tickets">
 
-            <div class="mec-backend-tab-wrap mec-basvanced-toggle" data-for="#mec-tickets" data-method="addition">
-                <div class="mec-backend-tab">
-                    <div class="mec-backend-tab-item mec-b-active-tab"><?php esc_html_e('Basic', 'modern-events-calendar-lite'); ?></div>
-                    <div class="mec-backend-tab-item"><?php esc_html_e('Advanced', 'modern-events-calendar-lite'); ?></div>
-                </div>
-            </div>
-            <div class="mec-panel__head">
-                <h4 class="mec-panel__title"><?php echo esc_html($main->m('tickets', esc_html__('Tickets', 'modern-events-calendar-lite'))); ?></h4>
-            </div>
+            <?php static::booking_section_header($main->m('tickets', esc_html__('Tickets', 'modern-events-calendar-lite')), '#mec-tickets', true); ?>
 
             <?php if ($post->ID != $main->get_original_event($post->ID)): ?>
                 <p class="warning-msg"><?php esc_html_e("You're translating an event so MEC will use the original event for tickets and booking. You can only translate the ticket name and description. Please define exact tickets that you defined in the original event here.", 'modern-events-calendar-lite'); ?></p>
@@ -3894,6 +3885,26 @@ $interval_unit_map = [
             ]); ?>
         </div>
     <?php
+    }
+
+    public static function booking_section_header($title, $target, $addition = false)
+    {
+        $FES = !is_admin();
+        ?>
+        <div class="mec-backend-tab-wrap mec-basvanced-toggle<?php if ($FES) echo ' mec-fes-section-head'; ?>" data-for="<?php echo esc_attr($target); ?>"<?php if ($addition): ?> data-method="addition"<?php endif; ?>>
+            <?php if ($FES): ?>
+                <h4 class="mec-panel__title"><?php echo esc_html($title); ?></h4>
+            <?php endif; ?>
+            <div class="mec-backend-tab">
+                <div class="mec-backend-tab-item mec-b-active-tab"><?php esc_html_e('Basic', 'modern-events-calendar-lite'); ?></div>
+                <div class="mec-backend-tab-item"><?php esc_html_e('Advanced', 'modern-events-calendar-lite'); ?></div>
+            </div>
+        </div>
+        <?php if (!$FES): ?>
+            <div class="mec-panel__head">
+                <h4 class="mec-panel__title"><?php echo esc_html($title); ?></h4>
+            </div>
+        <?php endif;
     }
 
     /**
@@ -4403,7 +4414,7 @@ $interval_unit_map = [
         $recaptcha = \MEC\Base::get_main()->getCaptcha();
         $status = $recaptcha->status_v3('fes');
     ?>
-        <button class="mec-fes-sub-button <?php echo $status ? 'g-recaptcha' : ''; ?>" type="submit" <?php echo $status ? $recaptcha->attributes() : ''; ?>><?php esc_html_e('Submit Event', 'modern-events-calendar-lite'); ?></button>
+        <button class="mec-fes-sub-button <?php echo $status ? 'g-recaptcha' : ''; ?>" type="submit" data-submit-another-label="<?php echo esc_attr__('Submit Another Event', 'modern-events-calendar-lite'); ?>" <?php echo $status ? $recaptcha->attributes() : ''; ?>><?php esc_html_e('Submit Event', 'modern-events-calendar-lite'); ?></button>
         <div class="mec-util-hidden">
             <input type="hidden" name="mec[post_id]" value="<?php echo esc_attr($post->ID); ?>" id="mec_fes_post_id" class="mec-fes-post-id" />
             <input type="hidden" name="action" value="mec_fes_form" />

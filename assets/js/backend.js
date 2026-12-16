@@ -105,7 +105,7 @@ jQuery(document).ready(function ($) {
     var syncSkinGallery = function () {
       var skin = $("#mec_skin").val();
 
-      $(".mec-skin-card")
+      $("#mec_skin_gallery .mec-skin-card")
         .removeClass("mec-skin-card--selected")
         .attr("aria-pressed", "false");
       $('.mec-skin-card[data-skin="' + skin + '"]')
@@ -119,7 +119,6 @@ jQuery(document).ready(function ($) {
       if (!skin || $("#mec_skin").val() === skin) return;
 
       $("#mec_skin").val(skin);
-      if ($("#mec_skin").hasClass("wn-mec-select")) $("#mec_skin").niceSelect("update");
       $("#mec_skin").trigger("change");
     });
 
@@ -151,19 +150,91 @@ jQuery(document).ready(function ($) {
       slider: "slider",
       masonry: "masonry",
       timeline: "timeline",
+      tile: "tile",
     };
 
-    // Option value -> image file name (naming differs per skin in assets/img/skins/)
-    var mecStyleImage = function (skin, style) {
+    // Relative path under assets/img/skins/ (folder/file).
+    // Fluent/Liquid previews live in their own folders, not skin/skin-fluent.png.
+    var mecStylePreviewPath = function (skin, style) {
       var folder = mecStyleFolders[skin] || skin;
-      if (skin === "countdown") return folder + "-type-" + style.replace("style", "") + ".png";
-      if (skin === "carousel") return folder + "-type-" + style.replace("type", "") + ".png";
-      if (skin === "slider") return folder + "-type-" + style.replace("t", "") + ".png";
-      if (skin === "map") return folder + "-" + style + ".jpg";
-      // full_calendar has no per-style image — use the monthly view preview
-      // (the default tab look) from its own folder
-      if (skin === "full_calendar") return "full-calendar-monthly.png";
-      return folder + "-" + style + ".png";
+      style = String(style || "");
+
+      // Fluent-view Layouts addon: fluent, fluent-type1, …
+      if (style === "fluent" || style.indexOf("fluent-") === 0) {
+        var fluentName = folder;
+        if (style.indexOf("fluent-type") === 0) {
+          return (
+            "fluent/fluent-" +
+            fluentName +
+            "-view-type" +
+            style.replace("fluent-type", "") +
+            ".png"
+          );
+        }
+        return "fluent/fluent-" + fluentName + "-view.png";
+      }
+
+      // Liquid-view Layouts addon: liquid, liquid-large, liquid-type1, …
+      if (style.indexOf("liquid") === 0) {
+        if (style === "liquid") {
+          var liquidSimple = {
+            full_calendar: "liquid-full-calendar.jpg",
+            daily_view: "liquid-daily.jpg",
+            weekly_view: "liquid-weekly.jpg",
+            carousel: "liquid-carousel.jpg",
+            slider: "liquid-slider.jpg",
+            map: "liquid-map.jpg",
+            available_spot: "liquid-available-spot.jpg",
+          };
+          return (
+            "liquid/" +
+            (liquidSimple[skin] || "liquid-" + folder + ".jpg")
+          );
+        }
+        if (style.indexOf("liquid-type") === 0) {
+          if (skin === "cover") return "liquid/liquid-cover.jpg";
+          return "liquid/liquid-" + folder + ".jpg";
+        }
+        return (
+          "liquid/liquid-" +
+          folder +
+          "-" +
+          style.replace("liquid-", "") +
+          ".jpg"
+        );
+      }
+
+      if (skin === "countdown") {
+        return (
+          folder +
+          "/" +
+          folder +
+          "-type-" +
+          style.replace("style", "") +
+          ".png"
+        );
+      }
+      if (skin === "carousel") {
+        return (
+          folder +
+          "/" +
+          folder +
+          "-type-" +
+          style.replace("type", "") +
+          ".png"
+        );
+      }
+      if (skin === "slider") {
+        return (
+          folder + "/" + folder + "-type-" + style.replace("t", "") + ".png"
+        );
+      }
+      if (skin === "map") return folder + "/" + folder + "-" + style + ".jpg";
+      // full_calendar core styles share the monthly preview
+      if (skin === "full_calendar") {
+        return "full-calendar/full-calendar-monthly.png";
+      }
+      return folder + "/" + folder + "-" + style + ".png";
     };
 
     $('select.wn-mec-select[id^="mec_skin_"][id$="_style"]')
@@ -183,9 +254,7 @@ jQuery(document).ready(function ($) {
           var label = $(this).text();
           var img =
             mec_admin_localize.skins_assets_url +
-            mecStyleFolders[skin] +
-            "/" +
-            mecStyleImage(skin, value);
+            mecStylePreviewPath(skin, value);
           cards +=
             '<button type="button" class="mec-skin-card mec-style-card" data-style="' +
             value +
@@ -208,7 +277,7 @@ jQuery(document).ready(function ($) {
         $gallery.insertAfter($select);
 
         // Hide the original select + any nice-select dropdown built for it
-        // (niceSelect initializes later, so hide via a class on the control + CSS)
+        // (a class on the control + CSS keeps it hidden)
         $select.addClass("mec-util-hidden");
         $select.closest(".mec-field__control").addClass("mec-has-style-gallery");
 
@@ -230,7 +299,6 @@ jQuery(document).ready(function ($) {
           if ($select.val() === value) return;
 
           $select.val(value);
-          if ($select.hasClass("wn-mec-select")) $select.niceSelect("update");
           $select.trigger("change");
         });
 
@@ -1171,6 +1239,18 @@ jQuery(document).ready(function ($) {
   }
 
   /* Addons Activation */
+  // Addon activation scripts (separate plugins) reset their message box with
+  // .text(" "), which leaves a whitespace node, so the CSS :empty rule stops
+  // matching and an empty red box shows. Empty whitespace-only boxes again
+  // once any request finishes.
+  $(document).ajaxComplete(function () {
+    $(".addon-activation-form .MECLicenseMessage").each(function () {
+      if ($.trim($(this).text()) === "" && !$(this).children().length) {
+        $(this).empty();
+      }
+    });
+  });
+
   if ($(".box-addon-activation-toggle-head").length > 0) {
     $(".box-addon-activation-toggle-head").on("click", function () {
       // Scope to this toggle's own box so multiple instances (dashboard
@@ -1183,6 +1263,12 @@ jQuery(document).ready(function ($) {
       // I-07: expose the open/closed state to assistive tech.
       var expanded = $(this).attr("aria-expanded") === "true";
       $(this).attr("aria-expanded", expanded ? "false" : "true");
+
+      // SVG icon: plus when closed, minus when open.
+      var svgPath = $(this).find(".mec-addon-toggle-ico svg path");
+      if (svgPath.length) {
+        svgPath.attr("d", expanded ? "M12 5v14M5 12h14" : "M5 12h14");
+      }
 
       if ($(this).find("i").hasClass("mec-sl-plus")) {
         $(this).find("i").removeClass("mec-sl-plus").addClass("mec-sl-minus");
@@ -1257,7 +1343,7 @@ jQuery(document).ready(function ($) {
   let $event_selectbox = $(".mec-reports-selectbox-event");
 
   /* Load event dates in Report page */
-  if ($event_selectbox.length > 0) {
+  if ($event_selectbox.length > 0 && !document.getElementById("mec-report-selective")) {
     $event_selectbox.select2();
     $event_selectbox.on("change", function (e) {
       e.preventDefault();
@@ -1298,29 +1384,108 @@ jQuery(document).ready(function ($) {
     $(".mec-report-sendmail-form-wrap").hide();
   });
 
-  // MEC Mass Action
-  $('#mec_report_mass_action_form').on('submit', function(e)
-  {
-    e.preventDefault();
+  // Booking Report: search in the attendees (the list is injected by AJAX, also by addons)
+  $(document).on("input", ".mec-report-search", function () {
+    const term = this.value.trim().toLowerCase();
+    let found = 0;
 
-    const $form = $(this);
-    const $message = $('#mec_report_mass_message');
+    $(".mec-attendees-content").each(function () {
+      const $row = $(this);
+      const text = $row.find(".name").text() + " " + $row.find(".email").text();
+      const match = text.toLowerCase().indexOf(term) !== -1;
 
-    // Clear Message
-    $message.html('');
-
-    $.ajax({
-      url: mec_admin_localize.ajax_url,
-      type: "POST",
-      data: $form.serialize(),
-      success: function (response) {
-        if(response.success) {
-          $message.html(`<p class="mec-success">${response.message}</p>`);
-        }
-      },
-      error: function () {},
+      $row.toggleClass("mec-report-hidden", !match);
+      if (match) found++;
     });
+
+    $(".mec-report-no-match").toggle(found === 0);
+    mec_report_sync_selection();
   });
+
+  // Booking Report: add a placeholder to the message
+  $(document).on("click", ".mec-report-placeholder", function () {
+    const placeholder = $(this).data("placeholder");
+    const id = "editor" + $(".mec-send-email-button").data("id");
+    const editor = window.tinymce ? window.tinymce.get(id) : null;
+
+    if (editor && !editor.isHidden()) {
+      editor.focus();
+      editor.insertContent(placeholder);
+      return;
+    }
+
+    const textarea = document.getElementById(id);
+    if (!textarea) return;
+
+    textarea.setRangeText(placeholder, textarea.selectionStart, textarea.selectionEnd, "end");
+    textarea.focus();
+  });
+
+  // Booking Report: the purge cannot be undone
+  $("#mec-export-purge-form").on("submit", function (e) {
+    if (!window.confirm($(this).data("confirm"))) e.preventDefault();
+  });
+
+  // MEC Mass Action
+  const $mass_form = $("#mec_report_mass_action_form");
+  if ($mass_form.length) {
+    const $button = $mass_form.find("button[type=submit]");
+    const $events = $mass_form.find(".mec-report-events");
+    const $new_event = $("#mec_new_event");
+    const $message = $("#mec_report_mass_message");
+
+    const sync = function () {
+      const selected = $events.filter(":checked").length;
+      $mass_form.find(".mec-report-selected > span").text(selected);
+      $button.prop("disabled", !selected || !$new_event.val());
+    };
+
+    $new_event.select2({ width: "100%" });
+    $mass_form.on("change", sync);
+    sync();
+
+    $mass_form
+      .find(".mec-report-events-search")
+      .on("input", function () {
+        const term = this.value.trim().toLowerCase();
+        $mass_form.find(".mec-report-events-list li").each(function () {
+          const title = $(this).find(".mec-report-event-title").text().toLowerCase();
+          $(this).toggle(title.indexOf(term) !== -1);
+        });
+      })
+      .on("keydown", function (e) {
+        // Enter in the search box must not send the emails
+        if (e.key === "Enter") e.preventDefault();
+      });
+
+    $mass_form.on("submit", function (e) {
+      e.preventDefault();
+      if ($button.prop("disabled")) return;
+
+      const label = $button.text();
+      const fail = function () {
+        $message.html($('<p class="mec-error"></p>').text($mass_form.data("error")));
+      };
+
+      $message.html("");
+      $button.prop("disabled", true).text($mass_form.data("sending"));
+
+      $.ajax({
+        url: mec_admin_localize.ajax_url,
+        type: "POST",
+        data: $mass_form.serialize(),
+        success: function (response) {
+          if (response.success) $message.html(`<p class="mec-success">${response.message}</p>`);
+          else fail();
+        },
+        error: fail,
+        complete: function () {
+          $button.text(label);
+          sync();
+        },
+      });
+    });
+  }
 
   // MEC fast copy by one click
   $("#MECCopyCode").on("click", function () {
@@ -1497,14 +1662,126 @@ function mec_skin_full_calendar_skin_toggled(Context) {
 
   if (current_value === default_view)
     $dropdown.children("option:enabled").eq(0).prop("selected", true);
-  $dropdown.niceSelect("update");
 }
+
+// Booking Report (Selective Email): event -> date -> attendees.
+jQuery(document).ready(function ($) {
+  if (!document.getElementById("mec-report-selective")) return;
+
+  const $event = $("#mec-report-event-id");
+  let request = null;
+
+  // Addons that share the markup (Waiting List) bind their own loader to this select, which
+  // would add a second date field: earlier ones are removed here, later ones are stopped below.
+  if ($event.data("select2")) $event.select2("destroy");
+  $event.off("change").on("change", function (e) {
+    if (e.namespace) return;
+    e.stopImmediatePropagation();
+    $event.trigger("change.select2");
+
+    const id = $event.val();
+
+    if (request) request.abort();
+    if (mec_attendees_request) mec_attendees_request.abort();
+    mec_report_reset();
+    $(".mec-reports-selectbox-dates").remove();
+
+    if (id === "none") {
+      mec_report_state("event");
+      $(window).trigger("mec_booking_report_change_event", "");
+      return;
+    }
+
+    mec_report_state("loading");
+    request = $.ajax({
+      url: mec_admin_localize.ajax_url,
+      type: "POST",
+      data: {
+        action: "report_event_dates",
+        nonce: mec_admin_localize.ajax_nonce,
+        event_id: id,
+        grouped: 1,
+      },
+      success: function (response) {
+        $(".mec-report-select-event-wrap .w-row .w-col-sm-12").append(response);
+        mec_report_state("date");
+
+        // Addons add their filters on this event
+        $(window).trigger("mec_booking_report_change_event", response);
+
+        // Only one date, or only one date with bookings: do not ask for it
+        const $dates = $(".mec-reports-selectbox-dates");
+        const $all = $dates.find("option").not('[value="none"]');
+        const $booked = $dates.find("optgroup").first().find("option");
+        const $only = $all.length === 1 ? $all : $booked;
+        if ($only.length === 1) $dates.val($only.val()).trigger("change");
+      },
+      error: function (xhr, status) {
+        if (status !== "abort") mec_report_state("error");
+      },
+    });
+  });
+
+  $event.select2({ width: "100%" }).trigger("change");
+});
+
+// Hide the attendees and the email form of the previous event / date
+function mec_report_reset() {
+  jQuery(
+    ".mec-report-selected-event-attendees-wrap, .mec-report-sendmail-wrap, .mec-report-backtoselect-wrap, .mec-report-sendmail-form-wrap, .mec-report-no-match, #mec-send-email-message"
+  ).hide();
+  jQuery(
+    ".mec-report-selected-event-attendees-wrap .w-row .w-col-sm-12, .mec-report-sendmail-wrap .w-row .w-col-sm-12"
+  ).html("");
+}
+
+// Guidance shown while there is no list: event, date, loading, error or "" (hidden)
+function mec_report_state(state) {
+  const $empty = jQuery(".mec-report-empty[data-event]");
+  $empty.toggle(state !== "").toggleClass("is-loading", state === "loading");
+  if (state) $empty.find("p").text($empty.data(state));
+}
+
+// Selected counter, buttons that need a selection and the "select all" box
+function mec_report_sync_selection() {
+  const $rows = jQuery(".mec-attendees-content");
+  const $visible = $rows.not(".mec-report-hidden").find('input[type="checkbox"]');
+  const checked = $rows.find('input[type="checkbox"]:checked').length;
+  const visible_checked = $visible.filter(":checked").length;
+
+  jQuery(
+    ".mec-send-email-count > span, .mec-report-sendmail-wrap .mec-report-selected > span"
+  ).text(checked);
+  jQuery(".mec-report-needs-selection").prop("disabled", !checked);
+  jQuery(".mec-report-sendmail-wrap").toggleClass("has-selection", checked > 0);
+  jQuery("#mec-send-email-check-all")
+    .prop("checked", $visible.length > 0 && visible_checked === $visible.length)
+    .prop("indeterminate", visible_checked > 0 && visible_checked < $visible.length);
+}
+
+let mec_attendees_request = null;
 
 function mec_event_attendees(ID, occurrence) {
   // Set Occurrence
   if (typeof occurrence === "undefined") occurrence = "";
 
-  jQuery.ajax({
+  // The list of the previous date must not arrive late and replace this one
+  if (mec_attendees_request) mec_attendees_request.abort();
+
+  const is_report = !!document.getElementById("mec-report-selective");
+  if (is_report) {
+    mec_report_reset();
+
+    if (occurrence === "none") {
+      mec_report_state("date");
+      jQuery(window).trigger("mec_booking_report_change_occurrence");
+      return;
+    }
+
+    mec_report_state("loading");
+  }
+
+  mec_attendees_request = jQuery.ajax({
     url: mec_admin_localize.ajax_url,
     type: "POST",
     dataType: "JSON",
@@ -1514,27 +1791,23 @@ function mec_event_attendees(ID, occurrence) {
       occurrence: occurrence,
     },
     success: function (response) {
-      if (response.email_button != "") {
-        jQuery(".mec-report-selected-event-attendees-wrap").show();
-        jQuery(
-          ".mec-report-selected-event-attendees-wrap .w-row .w-col-sm-12"
-        ).html(response.html);
-        jQuery(".mec-report-sendmail-wrap").show();
-        jQuery(".mec-report-sendmail-wrap .w-row .w-col-sm-12").html(
-          response.email_button
-        );
-      } else {
-        jQuery(".mec-report-selected-event-attendees-wrap").show();
-        jQuery(".mec-report-sendmail-wrap").hide();
-        jQuery(
-          ".mec-report-selected-event-attendees-wrap .w-row .w-col-sm-12"
-        ).html(response.html);
-        jQuery(".mec-report-sendmail-wrap .w-row .w-col-sm-12").html("");
-      }
+      if (is_report) mec_report_state("");
+
+      jQuery(".mec-report-selected-event-attendees-wrap").show();
+      jQuery(
+        ".mec-report-selected-event-attendees-wrap .w-row .w-col-sm-12"
+      ).html(response.html);
+      jQuery(".mec-report-sendmail-wrap").toggle(response.email_button != "");
+      jQuery(".mec-report-sendmail-wrap .w-row .w-col-sm-12").html(
+        response.email_button
+      );
+      mec_report_sync_selection();
 
       jQuery(window).trigger("mec_booking_report_change_occurrence");
     },
-    error: function () {},
+    error: function (xhr, status) {
+      if (is_report && status !== "abort") mec_report_state("error");
+    },
   });
 }
 
@@ -1542,26 +1815,33 @@ function mec_submit_event_email(ID) {
   // Set Occurrence
   if (typeof ID === "undefined") ID = "";
 
-  if (jQuery(".mec-send-email-count > span").text() == 0) {
+  mec_report_sync_selection();
+  if (!jQuery(".mec-attendees-content input[type=checkbox]:checked").length) {
     alert("Please choose attendees first");
     return;
   }
-  jQuery(
-    ".mec-report-sendmail-form-wrap .w-row .w-col-sm-12 #mec-send-email-editor-wrap"
-  ).attr("id", "mec-send-email-editor" + ID + "-wrap");
-  jQuery(".mec-report-selected-event-attendees-wrap").hide();
-  jQuery(".mec-report-sendmail-form-wrap").show();
-  jQuery("#mec-send-email-editor" + ID + "-wrap").html(
-    '<textarea id="editor' + ID + '" class="wp-editor-area"></textarea>'
-  );
-  jQuery("#mec-send-email-editor" + ID + "-wrap")
-    .parent()
-    .find(".mec-send-email-button")
-    .data("id", ID);
-  jQuery(".mec-report-sendmail-wrap").hide();
-  jQuery(".mec-report-backtoselect-wrap").show();
 
-  wp.editor.initialize("editor" + ID, {
+  const editor_id = "editor" + ID;
+  const $button = jQuery(".mec-send-email-button");
+  const previous_id = "editor" + $button.data("id");
+
+  jQuery(".mec-report-selected-event-attendees-wrap").hide();
+  jQuery(".mec-report-sendmail-wrap").hide();
+  jQuery(".mec-report-no-match").hide();
+  jQuery(".mec-report-sendmail-form-wrap").show();
+  jQuery(".mec-report-backtoselect-wrap").show();
+  jQuery("#mec-send-email-message").hide();
+  $button.data("id", ID);
+
+  // Keep the message when the user only went back to change the selection
+  if (document.getElementById(editor_id)) return;
+
+  if (document.getElementById(previous_id)) wp.editor.remove(previous_id);
+  jQuery("#mec-send-email-editor-wrap").html(
+    '<textarea id="' + editor_id + '" class="wp-editor-area"></textarea>'
+  );
+
+  wp.editor.initialize(editor_id, {
     tinymce: {
       wpautop: true,
       toolbar1:
@@ -1598,13 +1878,20 @@ function mec_certificate_send() {
     dataType: "JSON",
     data: {
       action: "mec_send_certificates",
+      _wpnonce: jQuery("#mec_send_certificates_nonce").val(),
       template,
       attendee_ids,
     },
     success: function (response) {
-      $checkboxes.each(function () {
-        jQuery(this).removeAttr("checked");
-      });
+      if (!response.success) {
+        jQuery("#mec-certificate-message").html(
+          jQuery('<div class="mec-error"></div>').text(jQuery("#mec-send-email-error").val())
+        );
+        return;
+      }
+
+      $checkboxes.prop("checked", false);
+      mec_report_sync_selection();
 
       jQuery("#mec-certificate-message").html(
         `<div class="mec-success" style="margin-bottom: 0;">${response.message}</div>`
@@ -1885,11 +2172,10 @@ function mec_show_widget_options(context) {
   }
 }
 
-// Niceselect
+// Admin selects (.wn-mec-select) stay native <select> elements: the
+// nice-select replacement was dropped so they share the design-system field
+// look (backend-refinements 33). The class is kept as a hook for addons.
 jQuery(document).ready(function () {
-  if (jQuery(".wn-mec-select").length > 0)
-    jQuery(".wn-mec-select").niceSelect();
-
   // Send Custom Email To Attendees Button
   jQuery(".mec-send-email-button").click(function () {
     var $this = this;
@@ -1920,7 +2206,7 @@ jQuery(document).ready(function () {
         .show();
     else {
       mail_message.hide();
-      jQuery($this).html(jQuery("#mec-send-email-label-loading").val());
+      jQuery($this).prop("disabled", true).html(jQuery("#mec-send-email-label-loading").val());
       jQuery.ajax({
         url: mec_admin_localize.ajax_url,
         type: "POST",
@@ -1931,6 +2217,9 @@ jQuery(document).ready(function () {
           mail_subject: mail_subject,
           mail_content: mail_content,
           mail_copy: mail_copy,
+        },
+        complete: function () {
+          jQuery($this).prop("disabled", false);
         },
         success: function (response) {
           jQuery($this).html(jQuery("#mec-send-email-label").val());
@@ -1991,39 +2280,20 @@ function mec_copy_code() {
 }
 
 // Check All Send Custom Email To Attendees
-function mec_send_email_check(Context) {
-  var all_item = jQuery(Context)
-    .parent()
-    .parent()
-    .parent()
-    .find(".mec-attendees-content");
-  var item_len = all_item.find('input[type="checkbox"]').length;
-  var check_len = all_item.find('input[type="checkbox"]:checked').length;
-  var all_check = jQuery(Context)
-    .parent()
-    .parent()
-    .parent()
-    .find("#mec-send-email-check-all");
-
-  jQuery(".mec-send-email-count > span").html(check_len);
-  if (item_len === check_len) all_check.prop("checked", true);
-  else all_check.prop("checked", false);
+function mec_send_email_check() {
+  mec_report_sync_selection();
 }
 
 function mec_send_email_check_all(Context) {
-  var all_item = jQuery(Context)
+  jQuery(Context)
+    .closest(".mec-attendees-head")
     .parent()
-    .parent()
-    .parent()
-    .parent()
-    .find(".mec-attendees-content");
+    .find(".mec-attendees-content")
+    .not(".mec-report-hidden")
+    .find('input[type="checkbox"]')
+    .prop("checked", jQuery(Context).is(":checked"));
 
-  if (jQuery(Context).is(":checked"))
-    all_item.find('input[type="checkbox"]').prop("checked", true);
-  else all_item.find('input[type="checkbox"]').prop("checked", false);
-
-  var check_len = all_item.find('input[type="checkbox"]:checked').length;
-  jQuery(".mec-send-email-count > span").html(check_len);
+  mec_report_sync_selection();
 }
 
 (function (wp, $) {
@@ -2054,13 +2324,13 @@ function mec_send_email_check_all(Context) {
 })(window.wp, jQuery);
 
 jQuery(document).ready(function($){
-    // Settings screens + the MEC / addon metaboxes of the event editor
-    if(!$('body').hasClass('mec-ds-settings') && !$('body').hasClass('post-type-mec-events')) return;
+    // Settings screens + the MEC / addon metaboxes of the event and shortcode editors
+    if(!$('body').hasClass('mec-ds-settings') && !$('body').hasClass('post-type-mec-events') && !$('body').hasClass('post-type-mec_calendars')) return;
 
     var L10N = (window.mec_admin_localize && window.mec_admin_localize.l10n) || {};
 
     var seq = 0;
-    var TIPS = 'body.mec-ds-settings .mec-tooltip, body.post-type-mec-events .mec-metabox .mec-tooltip';
+    var TIPS = 'body.mec-ds-settings .mec-tooltip, body.post-type-mec-events .mec-metabox .mec-tooltip, body.post-type-mec_calendars .mec-metabox .mec-tooltip';
 
     // Raw "add a row" templates (:i: placeholders) live hidden in the page and are
     // cloned by their "Add" buttons. They must not be numbered: the clone would copy
@@ -3205,12 +3475,12 @@ jQuery(document).ready(function($){
 });
 
 jQuery(document).ready(function($){
-    if(!$('body').hasClass('mec-ds-settings') && !$('body').hasClass('post-type-mec-events')) return;
+    if(!$('body').hasClass('mec-ds-settings') && !$('body').hasClass('post-type-mec-events') && !$('body').hasClass('post-type-mec_calendars')) return;
 
     var $card = $('.wns-be-container').first();
     var $openTip = null;
     // tooltips handled by this engine (settings page + event editor MEC metaboxes)
-    var TIP = '.mec-ds-settings .mec-tooltip, .post-type-mec-events .mec-metabox .mec-tooltip';
+    var TIP = '.mec-ds-settings .mec-tooltip, .post-type-mec-events .mec-metabox .mec-tooltip, .post-type-mec_calendars .mec-metabox .mec-tooltip';
 
     var place = function($tip){
         var $box = $tip.find('.box').first();
@@ -3275,7 +3545,7 @@ jQuery(document).ready(function($){
 
     // The focusable wrapper has role=button: Enter/Space toggle its tooltip
     // (it already opens on focus) instead of doing nothing or scrolling.
-    $(document).on('keydown', '.mec-ds-settings .mec-tooltip[role="button"], .post-type-mec-events .mec-metabox .mec-tooltip[role="button"]', function(e){
+    $(document).on('keydown', '.mec-ds-settings .mec-tooltip[role="button"], .post-type-mec-events .mec-metabox .mec-tooltip[role="button"], .post-type-mec_calendars .mec-metabox .mec-tooltip[role="button"]', function(e){
         if(e.target !== this || (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar')) return;
         e.preventDefault();
         syncTip($(this).toggleClass('mec-tip-closed'));
@@ -3492,4 +3762,16 @@ jQuery(document).ready(function ($) {
         if ($first.closest('.mec-panel__head').length) return;
         $first.addClass('mec-panel__title').wrap('<div class="mec-panel__head"></div>');
     });
+});
+
+// Bookings list: give the wide (~14 column) table its own horizontal scroller.
+// The scroll can't live on #posts-filter: overflow makes the form a block
+// formatting context, which sits beside core's floated .subsubsub and shifts
+// the whole list to the right. Styled in backend-refinements.css.
+jQuery(document).ready(function ($) {
+  if (!$("body").is(".edit-php.post-type-mec-books")) return;
+
+  $("#posts-filter > .wp-list-table")
+    .first()
+    .wrap('<div class="mec-books-table-scroll"></div>');
 });

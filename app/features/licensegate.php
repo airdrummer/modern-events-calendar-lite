@@ -490,7 +490,7 @@ class MEC_feature_licensegate extends MEC_base
                 <strong><?php esc_html_e('Modern Events Calendar', 'modern-events-calendar-lite'); ?>:</strong>
                 <?php echo esc_html(_n('The following Pro feature was NOT saved because your license is not active:', 'The following Pro features were NOT saved because your license is not active:', count($labels), 'modern-events-calendar-lite')); ?>
             </p>
-            <ul style="margin: 0 0 8px 22px; list-style: disc;">
+            <ul style="list-style: disc;">
                 <?php foreach ($labels as $label): ?>
                     <li><strong><?php echo esc_html($label); ?></strong></li>
                 <?php endforeach; ?>
@@ -590,7 +590,10 @@ class MEC_feature_licensegate extends MEC_base
      */
     private function severity($phase)
     {
-        if ($phase <= 0) return 'notice-info';
+        // Two levels only: yellow while nothing has been switched off yet or
+        // only new additions are blocked (phases 0-2), red once bookings or
+        // the whole of Pro are affected. Never blue - this is always a problem
+        // the customer can act on, not information.
         if ($phase <= 2) return 'notice-warning';
 
         return 'notice-error';

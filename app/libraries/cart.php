@@ -93,18 +93,15 @@ class MEC_cart extends MEC_base
     public function get_cart($cart_id)
     {
         $cart = get_option('mec_cart_' . $cart_id, null);
-        if (is_null($cart))
-        {
-            $cart = [];
-            update_option('mec_cart_' . $cart_id, $cart, 'no');
-        }
-
+        // Reading must not create options, since the cart id of public requests comes from the visitor
         if (!is_array($cart)) $cart = [];
         return $cart;
     }
 
     public function update_cart($cart_id, $value)
     {
+        if (!$this->is_valid_cart_id($cart_id)) return false;
+
         return update_option('mec_cart_' . $cart_id, $value, 'no');
     }
 

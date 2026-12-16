@@ -101,7 +101,11 @@ class MEC_feature_occurrences extends MEC_base
         // Request is invalid!
         if(!trim($occurrence_id)) $this->main->response(array('success'=>0, 'code'=>'ID_IS_INVALID'));
 
-        $this->db->q("DELETE FROM `#__mec_occurrences` WHERE `id`='".$this->db->escape($occurrence_id)."'");
+        $occurrence_id = (int) $occurrence_id;
+        $event_id = $this->db->select("SELECT `post_id` FROM `#__mec_occurrences` WHERE `id`='".$occurrence_id."'", 'loadResult');
+        if(!$this->main->user_can_manage_event($event_id)) $this->main->response(array('success'=>0, 'code'=>'NO_ACCESS'));
+
+        $this->db->q("DELETE FROM `#__mec_occurrences` WHERE `id`='".$occurrence_id."'");
 
         $this->main->response(array('success'=>1));
     }
@@ -120,10 +124,13 @@ class MEC_feature_occurrences extends MEC_base
         // Date is invalid!
         if(!trim($date) or !trim($id)) $this->main->response(array('success'=>0, 'code'=>'DATE_OR_ID_IS_INVALID'));
 
+        $id = (int) $id;
+        if(!$this->main->user_can_manage_event($id)) $this->main->response(array('success'=>0, 'code'=>'NO_ACCESS'));
+
         $dates = explode(':', $date);
 
         // Add Occurrence
-        $occurrence_id = $this->db->q("INSERT INTO `#__mec_occurrences` (`post_id`,`occurrence`,`params`) VALUES ('".$id."','".$dates[0]."','".json_encode(array())."')", 'insert');
+        $occurrence_id = $this->db->q("INSERT INTO `#__mec_occurrences` (`post_id`,`occurrence`,`params`) VALUES ('".$id."','".(int) $dates[0]."','".json_encode(array())."')", 'insert');
 
         $success = 1;
 

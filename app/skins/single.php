@@ -960,6 +960,18 @@ class MEC_skin_single extends MEC_skins
             wp_die(esc_html__('Event not found.', 'modern-events-calendar-lite'));
         }
 
+        // Only published events are public
+        if($post->post_type !== $this->main->get_main_post_type() || (get_post_status($post) !== 'publish' && !current_user_can('read_post', $id) && !$this->main->user_can_manage_event($id)))
+        {
+            wp_die(esc_html__('Event not found.', 'modern-events-calendar-lite'), '', ['response' => 404]);
+        }
+
+        if(post_password_required($post))
+        {
+            echo get_the_password_form($post); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core markup
+            exit;
+        }
+
         if($occurrence !== '' && !$this->is_valid_occurrence_request($id, $occurrence, $occurrence_time))
         {
             wp_die(esc_html__('Event not found.', 'modern-events-calendar-lite'), '', ['response' => 404]);

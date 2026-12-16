@@ -91,8 +91,10 @@ class MEC_skin_carousel extends MEC_skins
         $this->head_text = $this->skin_options['head_text'] ?? '';
 
         // Auto Play
-        $this->autoplay_status = !isset($this->skin_options['autoplay_status']) || trim($this->skin_options['autoplay_status']);
-        $this->autoplay = (isset($this->skin_options['autoplay']) and trim($this->skin_options['autoplay'])) ? $this->skin_options['autoplay'] : 3000;
+        $delay = $this->skin_options['autoplay'] ?? '';
+        $this->autoplay = is_numeric($delay) ? max(0, (int) $delay) : 3000;
+        if ($this->autoplay) $this->autoplay = max(1000, $this->autoplay);
+        $this->autoplay_status = $this->autoplay > 0 && (!isset($this->skin_options['autoplay_status']) || trim($this->skin_options['autoplay_status']));
 
         // Loop
         $this->loop = !isset($this->skin_options['loop_status']) || trim($this->skin_options['loop_status']);

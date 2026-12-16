@@ -95,7 +95,7 @@ class MEC_walker extends Walker
         $is_selected = in_array($data_object->term_id, $args['selected_cats'], true);
         $selected = selected( $is_selected, true, false );
 
-        $output .= "\n<option value='$data_object->term_id' id='$taxonomy-$this->mec_id-$data_object->term_id'$class $selected >" .
+        $output .= "\n<option value='$data_object->term_id' id='" . esc_attr($taxonomy . '-' . $this->mec_id . '-' . $data_object->term_id) . "'$class $selected >" .
             esc_html__(apply_filters('the_category', $data_object->name, '', '')) . '</option>';
     }
 

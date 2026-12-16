@@ -77,6 +77,7 @@ class MEC_feature_mec extends MEC_base
         $this->factory->action('admin_menu', [$this, 'support_menu'], 21);
         $this->factory->action('init', [$this, 'register_post_type']);
         $this->factory->action('add_meta_boxes', [$this, 'register_meta_boxes'], 1);
+        $this->factory->action('add_meta_boxes_mec_calendars', [$this, 'tag_mec_metaboxes'], 9999);
         $this->factory->filter('post_row_actions', [$this, 'action_links'], 10, 2);
         $this->factory->action('admin_init', [$this, 'duplicate_shortcode']);
         $this->factory->filter('admin_body_class', [$this, 'admin_body_class']);
@@ -277,8 +278,16 @@ class MEC_feature_mec extends MEC_base
             }
 
             $options = get_option('mec_options');
+            $previous_code = (string) ($options['purchase_code'] ?? '');
+
             $options['product_name'] = sanitize_text_field($_REQUEST['content']['LicenseTypeJson'] ?? '');
             $options['purchase_code'] = sanitize_text_field($_REQUEST['content']['PurchaseCodeJson'] ?? '');
+
+            // product_id belongs to the code it was resolved for. Sending the
+            // old one with a different code makes the store answer
+            // item_name_mismatch for a perfectly valid licence (e.g. a site that
+            // once held a different product's code). Let the server resolve it.
+            if ($previous_code !== $options['purchase_code']) $options['product_id'] = '';
             $payload = [];
 
             $verify = $this->plugin_activation_request($options);
@@ -610,6 +619,71 @@ class MEC_feature_mec extends MEC_base
         return $fallback !== '' ? $fallback : esc_html__('Activation failed. Check your purchase code - it must match your license type.', 'modern-events-calendar-lite');
     }
 
+    private function backup_settings(array $options, ?array $current = null)
+    {
+        $settings_keys = [
+            'api_keys', 'active_campaign_api_key', 'campm_api_key', 'constantcontact_api_key',
+            'constantcontact_client_secret', 'constantcontact_refresh_token', 'google_geocoding_api_key', 'google_maps_api_key',
+            'google_recaptcha_sitekey', 'google_recaptcha_secretkey', 'google_recaptcha_v3_sitekey', 'google_recaptcha_v3_secretkey',
+            'mailerlite_api_key', 'mchimp_api_key', 'mtcaptcha_sitekey', 'mtcaptcha_privatekey',
+            'sms_twilio_account_sid', 'sms_twilio_auth_token',
+            'weather_module_vs_api_key', 'weather_module_wa_api_key',
+        ];
+        $gateway_keys = [
+            'account', 'api_username', 'api_password', 'api_signature', 'client_id',
+            'publishable_key', 'secret', 'secret_key', 'webhook_secret',
+        ];
+
+        if ($current !== null && $this->backup_credential_is_missing($options['purchase_code'] ?? null)) unset($options['product_id'], $options['product_name']);
+        $options = $this->backup_credentials($options, $current, ['purchase_code', 'product_id', 'product_name']);
+        $settings = $this->backup_credentials((array) ($options['settings'] ?? []), $current === null ? null : (array) ($current['settings'] ?? []), $settings_keys);
+        if ($settings || isset($options['settings'])) $options['settings'] = $settings;
+
+        $gateways = (array) ($options['gateways'] ?? []);
+        $current_gateways = (array) ($current['gateways'] ?? []);
+        foreach (array_keys($gateways + $current_gateways) as $id)
+        {
+            $gateway = $this->backup_credentials((array) ($gateways[$id] ?? []), $current === null ? null : (array) ($current_gateways[$id] ?? []), $gateway_keys);
+            if ($gateway || isset($gateways[$id])) $gateways[$id] = $gateway;
+        }
+        if ($gateways || isset($options['gateways'])) $options['gateways'] = $gateways;
+
+        return $options;
+    }
+
+    private function backup_credentials(array $options, ?array $current, array $keys)
+    {
+        foreach ($keys as $key)
+        {
+            if ($current !== null)
+            {
+                $value = $options[$key] ?? null;
+                if ($key === 'api_keys')
+                {
+                    // A masked key list cannot safely replace the site's current list.
+                    if (is_array($value) && $value && !array_filter($value, function ($entry) {
+                        return !is_array($entry) || $this->backup_credential_is_missing($entry['key'] ?? null);
+                    })) continue;
+                }
+                else if (!$this->backup_credential_is_missing($value)) continue;
+                if (isset($current[$key]))
+                {
+                    $options[$key] = $current[$key];
+                    continue;
+                }
+            }
+            unset($options[$key]);
+        }
+
+        return $options;
+    }
+
+    private function backup_credential_is_missing($value)
+    {
+        return !is_scalar($value) || trim((string) $value) === '' ||
+            preg_match('/\*{3,}|[\x{2022}\x{25CF}]{3,}|^\[?(?:redacted|masked)\]?$/iu', trim((string) $value));
+    }
+
     /* Download MEC settings */
     public function download_settings()
     {
@@ -621,8 +695,7 @@ class MEC_feature_mec extends MEC_base
             exit();
         }
 
-        $content = get_option('mec_options');
-        $content = json_encode($content, true);
+        $content = wp_json_encode($this->backup_settings((array) get_option('mec_options')));
 
         header('Content-type: application/txt');
         header('Content-Description: MEC Settings');
@@ -700,8 +773,8 @@ class MEC_feature_mec extends MEC_base
         if (!current_user_can('mec_settings') and !current_user_can('administrator')) $this->main->response(['success' => 0, 'code' => 'ADMIN_ONLY']);
         if (!wp_verify_nonce(sanitize_text_field($_REQUEST['nonce']), 'mec_settings_nonce')) exit();
 
-        $options = $this->main->sanitize_deep_array($_REQUEST['content']);
-        if ($options == 'No-JSON')
+        $options = $this->main->sanitize_deep_array($_REQUEST['content'] ?? []);
+        if (!is_array($options))
         {
             echo '<div class="mec-message-import-error mec-error">' . esc_html__('Your option is not in JSON format. Please insert correct options in this field and try again.', 'modern-events-calendar-lite') . '</div>';
             exit();
@@ -715,7 +788,7 @@ class MEC_feature_mec extends MEC_base
             }
             else
             {
-                update_option('mec_options', $options);
+                update_option('mec_options', $this->backup_settings($options, (array) get_option('mec_options')));
                 echo '<div class="mec-message-import-success mec-success">' . esc_html__('Your options imported successfuly.', 'modern-events-calendar-lite') . '</div>';
             }
         }
@@ -851,7 +924,11 @@ class MEC_feature_mec extends MEC_base
     {
         $page = isset($_REQUEST['page']) ? sanitize_text_field($_REQUEST['page']) : '';
 
-        if(in_array(trim($page), ['MEC-settings', 'MEC-report', 'MEC-ix', 'MEC-ai', 'MEC-support', 'MEC-addons'])) $classes .= ' mec-ds-settings';
+        if(in_array(trim($page), ['MEC-settings', 'MEC-report', 'MEC-ix', 'MEC-ai', 'MEC-support', 'MEC-addons', 'MEC-go-pro'])) $classes .= ' mec-ds-settings';
+
+        // Post screens that use the event editor design (.mec-metabox). Add-ons can join through the filter.
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if ($screen and !empty($screen->post_type) and in_array($screen->post_type, (array) apply_filters('mec_design_post_types', ['mec-events', 'mec_calendars', 'mec-books', 'mec-webhooks']), true)) $classes .= ' mec-admin-screen';
 
         return $classes;
     }
@@ -954,6 +1031,11 @@ class MEC_feature_mec extends MEC_base
         ob_start();
         include $path;
         echo MEC_kses::full(ob_get_clean());
+
+        // Creation wizards: self-contained dialogs that must not go through
+        // MEC_kses (it strips SVG geometry and some ARIA attributes).
+        include MEC::import('app.features.popup.event', true, true);
+        include MEC::import('app.features.popup.shortcode', true, true);
     }
 
     /**
@@ -1033,6 +1115,16 @@ class MEC_feature_mec extends MEC_base
         add_meta_box('mec_calendar_shortcode', esc_html__('Shortcode', 'modern-events-calendar-lite'), [$this, 'meta_box_shortcode'], 'mec_calendars', 'side');
         add_meta_box('mec_calendar_search_form', esc_html__('Search Form', 'modern-events-calendar-lite'), [$this, 'meta_box_search_form'], 'mec_calendars', 'side');
         add_meta_box('mec_calendar_icons', esc_html__('Icon Options', 'modern-events-calendar-lite'), [$this, 'meta_box_icons'], 'mec_calendars', 'normal', 'low');
+    }
+
+    /**
+     * Tags the shortcode editor metaboxes with .mec-metabox so they share the
+     * event editor design (see MEC_main::tag_mec_metaboxes).
+     * @author Webnus <info@webnus.net>
+     */
+    public function tag_mec_metaboxes()
+    {
+        $this->main->tag_mec_metaboxes('mec_calendars');
     }
 
     public function action_links($actions, $post)
@@ -2470,6 +2562,8 @@ class MEC_feature_mec extends MEC_base
 
     public function dashboard_widget_total_booking_ajax_handler()
     {
+        if (!current_user_can('mec_settings') && !current_user_can('manage_options')) wp_send_json_error(null, 403);
+
         $start = isset($_REQUEST['start']) ? sanitize_text_field($_REQUEST['start']) : date('Y-m-d', strtotime('-15 days'));
         $end = isset($_REQUEST['end']) ? sanitize_text_field($_REQUEST['end']) : date('Y-m-d');
         $type = isset($_REQUEST['type']) ? sanitize_text_field($_REQUEST['type']) : 'daily';
@@ -2953,7 +3047,19 @@ class MEC_feature_mec extends MEC_base
         if (!current_user_can('manage_options')) return;
 
         // Create Tables
-        $this->main->create_mec_tables();
+        if (!$this->main->create_mec_tables())
+        {
+            $message = sprintf(
+                /* translators: %s: Comma separated list of database tables */
+                esc_html__('These tables could not be created: %s', 'modern-events-calendar-lite'),
+                esc_html(implode(', ', $this->main->get_missing_mec_tables()))
+            );
+
+            $errors = array_unique($this->main->mec_tables_errors);
+            if (count($errors)) $message .= ' ' . esc_html(implode(' | ', $errors));
+
+            wp_send_json(["success" => 0, 'message' => $message]);
+        }
 
         // Response
         wp_send_json(["success" => 1, 'message' => esc_html__('Database setup is done.')]);
@@ -2965,6 +3071,9 @@ class MEC_feature_mec extends MEC_base
 
         // Not Authorization Request
         if($state !== 'mec-constantcontact-authorize') return;
+
+        // admin_init also runs for guests on admin-ajax.php, and this replaces the site's Constant Contact account
+        if(!current_user_can('manage_options') && !current_user_can('mec_settings')) return;
 
         $code = $_GET['code'] ?? '';
 

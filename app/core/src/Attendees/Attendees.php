@@ -41,18 +41,18 @@ class Attendees extends Singleton{
 
                         if( is_array( $v ) && !isset( $v['compare'] ) ){
 
-                            $v = is_array($v) ? "'" . implode("','",$v) . "'" : $v;
+                            $v = is_array($v) ? "'" . implode("','", esc_sql($v)) . "'" : "'" . esc_sql($v) . "'";
                             $where .= " AND `{$k}` IN (".$v.")";
                         }elseif( is_array( $v ) && isset( $v['compare'] ) ){
 
-                            $compare = isset( $v['compare'] ) ? $v['compare'] : 'IN';
+                            $compare = ( isset( $v['compare'] ) && strtoupper($v['compare']) === 'NOT IN' ) ? 'NOT IN' : 'IN';
                             $v = isset( $v['value'] ) ? $v['value'] : false;
                             if( !$v ){
 
                                 break;
                             }
 
-                            $v = is_array($v) ? "'" . implode("','",$v) . "'" : $v;
+                            $v = is_array($v) ? "'" . implode("','", esc_sql($v)) . "'" : "'" . esc_sql($v) . "'";
                             $where .= " AND `{$k}` {$compare} (".$v.")";
                         } else {
 

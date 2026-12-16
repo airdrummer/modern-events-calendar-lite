@@ -33,6 +33,10 @@ if (!current_user_can('administrator')) return;
             ?>
 
             <p><?php echo esc_html__('Enter your purchase code to unlock all Pro features.', 'modern-events-calendar-lite'); ?></p>
+            <?php
+            include_once plugin_dir_path(__FILE__) . 'dashboard-licensebanner.php';
+
+            ?>
             <div class="box-mec-activation">
                 <?php
                 $license_status = '';
@@ -64,51 +68,39 @@ if (!current_user_can('administrator')) return;
                     $revoke = false;
                 }
                 ?>
-                <?php if ($mec_is_offline_licensed): ?>
-                    <div class="mec-notice mec-notice--success">
-                        <div class="mec-notice-accent"></div>
-                        <div class="mec-notice-body">
-                            <h3 class="mec-notice-title"><?php esc_html_e('Offline activation', 'modern-events-calendar-lite'); ?></h3>
-                            <p class="mec-notice-text">
-                                <?php
-                                if ($mec_token_exp !== null) {
-                                    $exp_format = get_option('date_format') ?: 'Y-m-d';
-                                    printf(
-                                        /* translators: %s: expiry date */
-                                        esc_html__('License activated. This offline token is valid until %s. Activate your purchase code before then to keep Pro running.', 'modern-events-calendar-lite'),
-                                        '<strong>' . esc_html(date_i18n($exp_format, $mec_token_exp)) . '</strong>'
-                                    );
-                                } else {
-                                    esc_html_e('License activated. Thank you.', 'modern-events-calendar-lite');
-                                }
-                                ?>
-                            </p>
-                        </div>
-                    </div>
-                <?php endif; ?>
                 <?php
-                // Partner (bundle) licence: same notice component and the
-                // same slot as the offline notice - right after the intro
-                // sentence, before the form (owner review, revision 6).
-                if (is_array($mec_partner)):
+                if ($mec_is_offline_licensed) {
+                    if ($mec_token_exp !== null) {
+                        $exp_format = get_option('date_format') ?: 'Y-m-d';
+                        echo mec_license_banner('ok', '', __('Offline activation', 'modern-events-calendar-lite'), sprintf(
+                            /* translators: %s: expiry date */
+                            esc_html__('License activated. This offline token is valid until %s. Activate your purchase code before then to keep Pro running.', 'modern-events-calendar-lite'),
+                            '<strong>' . esc_html(date_i18n($exp_format, $mec_token_exp)) . '</strong>'
+                        ));
+                    } else {
+                        echo mec_license_banner('ok', '', __('Offline activation', 'modern-events-calendar-lite'), esc_html__('License activated. Thank you.', 'modern-events-calendar-lite'));
+                    }
+                }
+
+                if (!empty($mec_staging_exp)) {
+                    echo mec_license_banner('ok', '', __('Staging site activation', 'modern-events-calendar-lite'), sprintf(
+                        /* translators: %s: expiry date */
+                        esc_html__('This site was recognised as a staging or development site and activated with your license, without using one of your activation slots. This activation is valid until %s. To keep Pro running after that, click Activate again with the same purchase code.', 'modern-events-calendar-lite'),
+                        '<strong>' . esc_html(date_i18n(get_option('date_format') ?: 'Y-m-d', $mec_staging_exp)) . '</strong>'
+                    ));
+                }
+
+                // Partner (bundle) licence: same banner component, right after
+                // the intro sentence and before the form.
+                if (is_array($mec_partner)) {
+                    echo mec_license_banner('ok', '', __('Bundle license', 'modern-events-calendar-lite'), sprintf(
+                        /* translators: 1: partner name, 2: expiry date */
+                        esc_html__('This site is licensed through %1$s, so no purchase code is needed. The license stays active while that theme is in use%2$s.', 'modern-events-calendar-lite'),
+                        '<strong>' . esc_html($mec_partner_name) . '</strong>',
+                        $mec_partner['expires'] ? ', and renews automatically before ' . esc_html(date_i18n(get_option('date_format') ?: 'Y-m-d', $mec_partner['expires'])) : ''
+                    ));
+                }
                 ?>
-                    <div class="mec-notice mec-notice--success">
-                        <div class="mec-notice-accent"></div>
-                        <div class="mec-notice-body">
-                            <h3 class="mec-notice-title"><?php esc_html_e('Bundle license', 'modern-events-calendar-lite'); ?></h3>
-                            <p class="mec-notice-text">
-                                <?php
-                                printf(
-                                    /* translators: 1: partner name, 2: expiry date */
-                                    esc_html__('This site is licensed through %1$s, so no purchase code is needed. The license stays active while that theme is in use%2$s.', 'modern-events-calendar-lite'),
-                                    '<strong>' . esc_html($mec_partner_name) . '</strong>',
-                                    $mec_partner['expires'] ? ', and renews automatically before ' . esc_html(date_i18n(get_option('date_format') ?: 'Y-m-d', $mec_partner['expires'])) : ''
-                                );
-                                ?>
-                            </p>
-                        </div>
-                    </div>
-                <?php endif; ?>
                         <form id="MECActivation" action="#" method="post">
                             <?php
                             // I-05 + owner revision: masked by default (a purchase
@@ -305,6 +297,10 @@ if (!current_user_can('administrator')) return;
             </script>
                     <?php endif; // !$mec_license_token ?>
 
-            <?php include plugin_dir_path(__FILE__) . 'dashboard-addonstoggle.php'; ?>
+            <?php
+            // Only offer the disclosure when at least one addon actually
+            // registered an activation form - otherwise it opens onto nothing.
+            if (has_action('addons_activation')) include plugin_dir_path(__FILE__) . 'dashboard-addonstoggle.php';
+            ?>
         </div>
 </div>

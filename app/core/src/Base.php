@@ -244,7 +244,7 @@ final class Base
 	public static function upgrade_transactions_db_by_ajax()
 	{
 
-		if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'mec-upgrade-transactions-in-db')) {
+		if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'mec-upgrade-transactions-in-db') || !current_user_can('edit_posts')) {
 
 			return;
 		}
@@ -384,77 +384,23 @@ final class Base
 		$title = $body[0]->title->rendered;
 		$content = $body[0]->content->rendered;
 		$lite_featured_image = $body[0]->_embedded->{'wp:featuredmedia'}[0]->source_url ?? '';
+		// The card's CSS lives in its own small file: the MEC backend styles
+		// only load on MEC screens, and this notice shows on every wp-admin screen.
+		$main = \MEC::getInstance('app.libraries.main');
+		printf('<link rel="stylesheet" href="%s" />', esc_url($main->asset('css/mec-notice-card.css') . '?ver=' . MEC_VERSION));
+
+		// Same card as the dashboard announcement (.mec-intro-notice, styled
+		// in mec-notice-card.css). The remote HTML goes through core KSES,
+		// like the dashboard card: it is an untrusted feed.
 		?>
-				<style>
-					.notice.mec-marketing-notice {
-						padding: 0;
-						border: 1px solid #dcdcdc;
-						border-radius: 11px;
-						background: #fff;
-						overflow: hidden;
-						font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Oxygen, Roboto, sans-serif;
-					}
-					.mec-marketing-notice-body {
-						display: flex;
-						align-items: flex-start;
-						flex-wrap: wrap;
-						padding: 20px 30px 30px;
-						line-height: 24px;
-						font-size: 14px;
-					}
-					.mec-marketing-notice-body .mec-marketing-notice-image {
-						width: 240px;
-						max-width: 100%;
-						height: auto;
-						flex-shrink: 0;
-						margin-right: 30px;
-					}
-					.mec-marketing-notice-content { flex: 1; min-width: 0; }
-					.mec-marketing-notice-label {
-						text-align: center;
-						background: rgba(186, 240, 252, 0.34);
-						border-radius: 6px;
-						letter-spacing: 4.4px;
-						color: #00CAE6;
-						text-transform: uppercase;
-						padding: 10px 5px;
-						font-weight: bold;
-						margin-bottom: 40px;
-					}
-					.mec-marketing-notice-content p { font-size: 14px; }
-					.mec-marketing-notice-content a {
-						background: #1fcae4;
-						color: #fff !important;
-						padding: 6px 20px;
-						margin-top: 3px;
-						margin-bottom: 12px;
-						display: inline-block;
-						border-radius: 60px;
-						font-size: 13px;
-						letter-spacing: .4px;
-						font-weight: 600;
-						text-decoration: none !important;
-						box-shadow: 0 0 0 3px rgb(56 213 237 / 8%) !important;
-						outline: none;
-						border: 0;
-					}
-					.mec-marketing-notice-content a:hover {
-						box-shadow: 0 0 0 4px rgb(56 213 237 / 15%) !important;
-					}
-					.mec-marketing-notice-content a:focus {
-						border-radius: 60px !important;
-						box-shadow: 0 0 0 4px rgb(56 213 237 / 15%) !important;
-					}
-				</style>
-				<div class="notice is-dismissible mec-marketing-notice mec-admin-notice" data-mec-post-id="<?php echo esc_attr($post_id); ?>">
-					<div class="mec-marketing-notice-body">
-						<?php if ($lite_featured_image): ?>
-						<img class="mec-marketing-notice-image" src="<?php echo esc_url($lite_featured_image); ?>" alt="<?php echo esc_attr(wp_strip_all_tags($title)); ?>" />
-						<?php endif; ?>
-						<div class="mec-marketing-notice-content">
-							<div class="mec-marketing-notice-label"><?php echo $title; ?></div>
-							<?php echo $content ?>
-						</div>
+				<div class="notice is-dismissible mec-marketing-notice mec-intro-notice mec-intro-notice--marketing mec-admin-notice<?php echo $lite_featured_image ? ' has-image' : ''; ?>" data-mec-post-id="<?php echo esc_attr($post_id); ?>">
+					<?php if ($lite_featured_image): ?>
+						<span class="mec-intro-notice__img"><img src="<?php echo esc_url($lite_featured_image); ?>" alt="<?php echo esc_attr(wp_strip_all_tags($title)); ?>" /></span>
+					<?php endif; ?>
+					<div class="mec-intro-notice__body">
+						<span class="mec-intro-notice__tag"><?php esc_html_e('Announcement', 'modern-events-calendar-lite'); ?></span>
+						<h2><?php echo esc_html(wp_strip_all_tags($title)); ?></h2>
+						<div class="mec-intro-notice__content"><?php echo wp_kses($content, wp_kses_allowed_html('post')); ?></div>
 					</div>
 				</div>
 				<script>

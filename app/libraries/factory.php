@@ -470,9 +470,6 @@ class MEC_factory extends MEC_base
             // Include MEC typekit script file
             wp_enqueue_script('mec-typekit-script');
 
-            //Include the nice-select
-            wp_enqueue_script('mec-niceselect-script');
-
             //Include Select2
             wp_enqueue_script('mec-select2-script');
             wp_enqueue_style('mec-select2-style');
@@ -659,12 +656,124 @@ class MEC_factory extends MEC_base
 
         // Inter font for the redesigned #mec-wrap pages (Settings, Report, Import/Export, AI, Support, Addons)
         $_mec_inter_page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
-        if (in_array($_mec_inter_page, ['MEC-settings', 'MEC-report', 'MEC-ix', 'MEC-ai', 'MEC-support', 'MEC-addons'], true))
+        if (in_array($_mec_inter_page, ['MEC-settings', 'MEC-report', 'MEC-ix', 'MEC-ai', 'MEC-support', 'MEC-addons', 'MEC-go-pro'], true))
         {
             wp_enqueue_style('mec-inter-font', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap', [], null);
         }
 
         if (isset($styling) and isset($styling['accessibility']) && $styling['accessibility']) wp_enqueue_style('mec-backend-accessibility', $this->main->asset('css/a11y-backend.min.css'), $this->main->get_version());
+    }
+
+    /**
+     * Tutor LMS loads admin CSS/JS on every wp-admin screen. Its Select2 4.0
+     * sheet fights MEC's Select2 4.1, and tutor / tutor-admin leak global form
+     * rules into MEC Settings. Drop those assets on MEC screens only; Tutor's
+     * own admin keeps them.
+     *
+     * @return void
+     */
+    public function dequeue_tutor_assets_on_mec_screens()
+    {
+        if (!$this->is_mec_admin_screen()) return;
+
+        $styles = [
+            'tutor',
+            'tutor-admin',
+            'tutor-icon',
+            'tutor-select2',
+            'tutor-frontend',
+            'tutor-core',
+            'tutor-dashboard',
+            'tutor-plyr',
+            'tutor-countdown',
+            'tutor-setup',
+            'tutor-google-fonts',
+            'tutor-cart-button',
+            'tutor-kids',
+            'tutor-learning',
+        ];
+
+        foreach ($styles as $handle)
+        {
+            wp_dequeue_style($handle);
+            wp_deregister_style($handle);
+        }
+
+        $scripts = [
+            'tutor-select2',
+            'tutor-admin',
+            'tutor-script',
+        ];
+
+        foreach ($scripts as $handle)
+        {
+            wp_dequeue_script($handle);
+            wp_deregister_script($handle);
+        }
+    }
+
+    /**
+     * Backward-compatible alias for dequeue_tutor_assets_on_mec_screens().
+     *
+     * @return void
+     */
+    public function dequeue_tutor_select2_on_mec_screens()
+    {
+        $this->dequeue_tutor_assets_on_mec_screens();
+    }
+
+    /**
+     * Tutor LMS admin_body_class appends "tutor-lms" without a leading space, so
+     * "mec-ds-settings" becomes "mec-ds-settingstutor-lms". Every
+     * body.mec-ds-settings rule then fails and WP forms.css (min-height:40px)
+     * takes over the Settings UI. Re-separate glued MEC body classes late.
+     *
+     * @param string $classes
+     * @return string
+     */
+    public function repair_tutor_admin_body_class($classes)
+    {
+        if (!is_string($classes) || $classes === '') return $classes;
+
+        foreach ([
+            'mec-ds-settings',
+            'mec-admin-screen',
+            'mec-admin-dark-mode',
+            'mec-attendees-page',
+        ] as $class)
+        {
+            $classes = preg_replace('/\b' . preg_quote($class, '/') . '(?=\S)/', $class . ' ', $classes);
+        }
+
+        return $classes;
+    }
+
+    /**
+     * True on MEC admin UI, including the block editor for MEC post types.
+     * The main dashboard, the widgets screen and every other plugin's block
+     * editor (Tutor course builder included) are not MEC screens.
+     *
+     * @return bool
+     */
+    public function is_mec_admin_screen()
+    {
+        if (!function_exists('get_current_screen')) return false;
+
+        $screen = get_current_screen();
+        if (!is_a($screen, '\WP_Screen')) return false;
+
+        if ($screen->base === 'dashboard' || $screen->base === 'widgets') return false;
+
+        if (method_exists($screen, 'is_block_editor') && $screen->is_block_editor())
+        {
+            return in_array($screen->post_type, [
+                $this->main->get_main_post_type(),
+                'mec_calendars',
+                $this->main->get_book_post_type(),
+            ], true);
+        }
+
+        return (bool) $this->should_include_assets('backend');
     }
 
     /**
@@ -676,6 +785,17 @@ class MEC_factory extends MEC_base
     {
         wp_enqueue_style('mec-ai-task-runner');
         wp_enqueue_script('mec-ai-task-runner');
+
+        // mec-ai.css builds on the .mec-ds layer, so it must print after
+        // backend-refinements.css wherever both are loaded; otherwise every
+        // equal-specificity rule (.mec-ds h3 / p / ul / .ds-card ...) wins over
+        // the AI screen. Added at print time, when both handles are known.
+        add_action('admin_print_styles', static function ()
+        {
+            $styles = wp_styles();
+            if (!isset($styles->registered['mec-ai-task-runner'], $styles->registered['mec-backend-refinements'])) return;
+            if (!in_array('mec-backend-refinements', $styles->registered['mec-ai-task-runner']->deps, true)) $styles->registered['mec-ai-task-runner']->deps[] = 'mec-backend-refinements';
+        }, 1);
 
         $ai = MEC::getInstance('app.features.ai', 'MEC_feature_ai');
         wp_localize_script('mec-ai-task-runner', 'mec_ai_task_runner', [
@@ -699,6 +819,20 @@ class MEC_factory extends MEC_base
             'preview_copy' => __('MEC will send your brief and existing category context to the WordPress AI provider. No categories are created yet.', 'modern-events-calendar-lite'),
             'event_preview_title' => __('Ready to generate an event preview?', 'modern-events-calendar-lite'),
             'event_preview_copy' => __('MEC will create a structured event preview from your brief. Nothing is saved until you confirm the draft.', 'modern-events-calendar-lite'),
+            'edit_event_preview_copy' => __('Review proposed changes before updating this event.', 'modern-events-calendar-lite'),
+            'save_event_first' => __('Save your pending event changes before using AI Mode.', 'modern-events-calendar-lite'),
+            'select_event_changes' => __('Select at least one section to update.', 'modern-events-calendar-lite'),
+            'current_value' => __('Current value', 'modern-events-calendar-lite'),
+            'proposed_value' => __('Proposed', 'modern-events-calendar-lite'),
+            'change_selected' => __('Will be updated', 'modern-events-calendar-lite'),
+            'change_skipped' => __('Keeping current', 'modern-events-calendar-lite'),
+            'not_set' => __('Not set', 'modern-events-calendar-lite'),
+            'remove_featured_image' => __('Remove the current featured image.', 'modern-events-calendar-lite'),
+            'keep_existing_image' => __('The existing featured image will be kept.', 'modern-events-calendar-lite'),
+            'latitude' => __('Latitude', 'modern-events-calendar-lite'),
+            'longitude' => __('Longitude', 'modern-events-calendar-lite'),
+            'phone' => __('Phone', 'modern-events-calendar-lite'),
+            'website' => __('Website', 'modern-events-calendar-lite'),
             'prompt_required' => __('Please describe the categories you want to create.', 'modern-events-calendar-lite'),
             'event_prompt_required' => __('Please describe the event you want to create.', 'modern-events-calendar-lite'),
             'preview_ready' => __('Your category suggestions are ready to review.', 'modern-events-calendar-lite'),
@@ -710,6 +844,7 @@ class MEC_factory extends MEC_base
             'icon' => __('Icon', 'modern-events-calendar-lite'),
             'color' => __('Color', 'modern-events-calendar-lite'),
             'select_category' => __('Select at least one category to create.', 'modern-events-calendar-lite'),
+            'discard_preview_confirm' => __('Switching the task discards the current preview. Continue?', 'modern-events-calendar-lite'),
             'created' => __('Created', 'modern-events-calendar-lite'),
             'skipped' => __('Skipped', 'modern-events-calendar-lite'),
             'failed' => __('Failed', 'modern-events-calendar-lite'),
@@ -731,6 +866,45 @@ class MEC_factory extends MEC_base
             'tickets' => __('Tickets', 'modern-events-calendar-lite'),
             'all_day' => __('All day', 'modern-events-calendar-lite'),
             'repeats' => __('Repeats', 'modern-events-calendar-lite'),
+            'event_details' => __('Event details', 'modern-events-calendar-lite'),
+            'generating' => __('Generating your preview with AI…', 'modern-events-calendar-lite'),
+            'generating_slow' => __('Still working. Detailed briefs and images can take a minute or two.', 'modern-events-calendar-lite'),
+            'generating_image' => __('Generating the image…', 'modern-events-calendar-lite'),
+            'generation_canceled' => __('Generation canceled. Your brief is still here.', 'modern-events-calendar-lite'),
+            'cancel' => __('Cancel', 'modern-events-calendar-lite'),
+            'starts' => __('Starts', 'modern-events-calendar-lite'),
+            'ends' => __('Ends', 'modern-events-calendar-lite'),
+            'address' => __('Address', 'modern-events-calendar-lite'),
+            'email' => __('Email', 'modern-events-calendar-lite'),
+            'venue_name' => __('Venue name', 'modern-events-calendar-lite'),
+            'organizer_name' => __('Organizer name', 'modern-events-calendar-lite'),
+            'capacity_hint' => __('0 = unlimited', 'modern-events-calendar-lite'),
+            'featured_image' => __('Featured image', 'modern-events-calendar-lite'),
+            'keep_image' => __('Keep image', 'modern-events-calendar-lite'),
+            'image_removed' => __('The draft will be created without a featured image.', 'modern-events-calendar-lite'),
+            'remove_item' => __('Remove', 'modern-events-calendar-lite'),
+            'schedule_empty' => __('No schedule items. The draft will be created without an hourly schedule.', 'modern-events-calendar-lite'),
+            'repeat_none' => __('Does not repeat', 'modern-events-calendar-lite'),
+            'repeat_daily' => __('Daily', 'modern-events-calendar-lite'),
+            'repeat_weekly' => __('Weekly', 'modern-events-calendar-lite'),
+            'repeat_monthly' => __('Monthly', 'modern-events-calendar-lite'),
+            'repeat_yearly' => __('Yearly', 'modern-events-calendar-lite'),
+            'repeat_every' => __('every', 'modern-events-calendar-lite'),
+            'repeat_unit_days' => __('day(s)', 'modern-events-calendar-lite'),
+            'repeat_unit_weeks' => __('week(s)', 'modern-events-calendar-lite'),
+            'repeat_unit_months' => __('month(s)', 'modern-events-calendar-lite'),
+            'repeat_unit_years' => __('year(s)', 'modern-events-calendar-lite'),
+            'repeat_ends' => __('Ends', 'modern-events-calendar-lite'),
+            'repeat_end_never' => __('Never', 'modern-events-calendar-lite'),
+            'repeat_end_date' => __('On date', 'modern-events-calendar-lite'),
+            'repeat_end_count' => __('After', 'modern-events-calendar-lite'),
+            'repeat_occurrences' => __('occurrences', 'modern-events-calendar-lite'),
+            'weekdays_short' => [__('Mon', 'modern-events-calendar-lite'), __('Tue', 'modern-events-calendar-lite'), __('Wed', 'modern-events-calendar-lite'), __('Thu', 'modern-events-calendar-lite'), __('Fri', 'modern-events-calendar-lite'), __('Sat', 'modern-events-calendar-lite'), __('Sun', 'modern-events-calendar-lite')],
+            'currency_sign' => $this->main->get_currency_sign(),
+            'time_format' => ((int) ($this->main->get_settings()['time_format'] ?? 12) === 24) ? 24 : 12,
+            'clear' => __('Clear', 'modern-events-calendar-lite'),
+            'invalid_email' => __('Enter a valid organizer email or leave it empty.', 'modern-events-calendar-lite'),
+            'currency_position' => (strpos((string) ($this->main->get_settings()['currency_sign'] ?? ''), 'after') === 0) ? 'after' : 'before',
         ]);
     }
 

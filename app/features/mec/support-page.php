@@ -28,7 +28,7 @@ $mec_options = get_option('mec_options');
 $product_license = (is_array($mec_options) and !empty($mec_options['purchase_code'])) ? $mec_options['purchase_code'] : '';
 
 $mec_license_token = ($is_pro_build and class_exists('MEC_license')) ? MEC_license::instance()->licensed() : false;
-$mec_token_exp = ($mec_license_token and class_exists('MEC_license')) ? MEC_license::instance()->token_expiry() : null;
+$mec_token_exp = ($mec_license_token and class_exists('MEC_license')) ? (MEC_license::instance()->token_expiry() ?: MEC_license::instance()->staging_expiry()) : null;
 $mec_partner = ($is_pro_build and class_exists('MEC_license')) ? MEC_license::instance()->partner_licence() : null;
 $mec_license_active = ($mec_license_token or is_array($mec_partner));
 
@@ -38,7 +38,7 @@ $mec_has_support = ($mec_lic === 'active');
 
 // Update state: cheap read of the WP updates transient (wp.org for Lite,
 // MEC's update server for Pro - both register in the same place).
-$mec_plugin_basename = plugin_basename(MEC_ABSPATH . 'mec.php');
+$mec_plugin_basename = plugin_basename(MEC_ABSPATH . ($is_pro_build ? 'mec.php' : 'modern-events-calendar-lite.php'));
 $mec_updates_transient = get_site_transient('update_plugins');
 $mec_update_available = (is_object($mec_updates_transient) and isset($mec_updates_transient->response[$mec_plugin_basename]));
 $mec_latest_version = ($mec_update_available and isset($mec_updates_transient->response[$mec_plugin_basename]->new_version)) ? $mec_updates_transient->response[$mec_plugin_basename]->new_version : MEC_VERSION;

@@ -244,6 +244,9 @@ class MEC_feature_schema extends MEC_base
         if (!in_array($event_status, ['EventScheduled', 'EventRescheduled', 'EventPostponed', 'EventCancelled', 'EventMovedOnline'])) $event_status = 'EventScheduled';
 
         $cost = $this->main->get_event_cost($event, false);
+        // The cost helper treats a manually entered zero as blank.
+        if ($cost === '' && trim((string) ($event->data->meta['mec_cost'] ?? '')) === '0') $cost = 0;
+        if (trim((string) $cost) === '' && !empty($event->data->tickets)) $cost = $this->main->get_cheapest_ticket_price($event);
 
         $location_id = $this->main->get_master_location_id($event);
         $location = ($location_id ? $this->main->get_location_data($location_id) : []);
@@ -333,12 +336,16 @@ class MEC_feature_schema extends MEC_base
                 "offers":
                 {
                     "url": "<?php echo esc_url($event->data->permalink); ?>",
-                    "price": "<?php echo trim($cost) != '' ? $this->escape($cost) : 0; ?>",
+                    <?php if (trim((string) $cost) !== ''): ?>
+                    "price": "<?php echo $this->escape($cost); ?>",
+                    <?php endif; ?>
                     "priceCurrency": "<?php echo $this->escape($this->main->get_currency_code($event)); ?>",
                     "availability": "<?php echo($soldout ? "https://schema.org/SoldOut" : "https://schema.org/InStock"); ?>",
                     "validFrom": "<?php echo date('Y-m-d\TH:i', strtotime($event->date['start']['date'])); ?>"
                 },
-                "performer": <?php echo(count($speakers) ? json_encode($speakers) : '""'); ?>,
+                <?php if ($speakers): ?>
+                "performer": <?php echo json_encode($speakers); ?>,
+                <?php endif; ?>
                 "description": "<?php echo $this->escape(preg_replace('/\s/u', ' ', $content)); ?>",
                 "image": "<?php echo(!empty($event->data->featured_image['full']) ? $event->data->featured_image['full'] : ''); ?>",
                 "name": "<?php esc_html_e($event->data->title); ?>",

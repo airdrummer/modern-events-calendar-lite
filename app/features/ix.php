@@ -306,9 +306,8 @@ class MEC_feature_ix extends MEC_base
                 $ticket_count = max(1, (int) $column_value($data, [esc_html__('Seats', 'modern-events-calendar-lite'), 'Seats'], null));
                 $transaction_id = $column_value($data, [esc_html__('Transaction ID', 'modern-events-calendar-lite'), 'Transaction ID'], 7);
 
-                // Transaction Exists
-                $transaction_exists = $book->get_transaction($transaction_id);
-                if (is_array($transaction_exists) and count($transaction_exists)) continue;
+                // Transaction Exists (any option with this name must be kept as it is)
+                if (trim((string) $transaction_id) !== '' && get_option($transaction_id, null) !== null) continue;
 
                 $start_datetime = $column_value($data, [esc_html__('Start Date & Time', 'modern-events-calendar-lite'), 'Start Date & Time'], 2);
                 $end_datetime = $column_value($data, [esc_html__('End Date & Time', 'modern-events-calendar-lite'), 'End Date & Time'], 3);
@@ -978,7 +977,7 @@ class MEC_feature_ix extends MEC_base
                     ],
                 ];
 
-                $post_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$feed_event_id' AND `meta_key`='mec_feed_event_id'", 'loadResult');
+                $post_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($feed_event_id) . "' AND `meta_key`='mec_feed_event_id'", 'loadResult');
 
                 // Insert the event into MEC
                 $post_id = $main->save_event($args, $post_id);
@@ -1423,7 +1422,7 @@ class MEC_feature_ix extends MEC_base
                     ],
                 ];
 
-                $post_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$feed_event_id' AND `meta_key`='mec_feed_event_id'", 'loadResult');
+                $post_id = $db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($feed_event_id) . "' AND `meta_key`='mec_feed_event_id'", 'loadResult');
 
                 // Insert the event into MEC
                 $post_id = $main->save_event($args, $post_id);
@@ -1682,6 +1681,17 @@ class MEC_feature_ix extends MEC_base
                 'post_type' => 'espresso_events',
             ]);
         }
+        else if (in_array($third_party, ['events-manager-single', 'events-manager-recurring'], true) && $this->thirdparty_em7_available())
+        {
+            $recurring = $third_party === 'events-manager-recurring';
+            $events = get_posts([
+                'posts_per_page' => -1,
+                'post_type' => class_exists('\EM\Archetypes') ? \EM\Archetypes::get_cpts(['location']) : [EM_POST_TYPE_EVENT, 'event-recurring'],
+                'meta_key' => '_event_type',
+                'meta_value' => $recurring ? ['recurring', 'repeating'] : ['single', EM_POST_TYPE_EVENT],
+                'meta_compare' => 'IN',
+            ]);
+        }
         else if ($third_party == 'events-manager-recurring' and class_exists('EM_Formats'))
         {
             $events = get_posts([
@@ -1723,6 +1733,7 @@ class MEC_feature_ix extends MEC_base
 
         // Verify that the nonce is valid.
         if (!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']), 'mec_ix_thirdparty_import')) $this->main->response(['success' => 0, 'code' => 'NONCE_IS_INVALID']);
+        if (!current_user_can('manage_options') && !current_user_can('mec_import_export')) $this->main->response(['success' => 0, 'code' => 'NO_ACCESS']);
 
         $this->ix = ((isset($_POST['ix']) and is_array($_POST['ix'])) ? array_map('sanitize_text_field', $_POST['ix']) : []);
 
@@ -1751,6 +1762,10 @@ class MEC_feature_ix extends MEC_base
         $response['finished'] = (int) ($step * $count >= count($all_events));
         $response['all'] = (int) count($all_events);
         $response['imported'] = (int) min(($step * $count), count($all_events));
+        if (in_array($third_party, ['events-manager-single', 'events-manager-recurring'], true) && $this->thirdparty_em7_available())
+        {
+            $response['skipped'] = count($events) - $response['data'];
+        }
 
         $this->main->response($response);
     }
@@ -2096,7 +2111,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='{$third_party_id}' AND `meta_key`='mec_bookly_service_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_bookly_service_id'", 'loadResult');
 
             // Insert / Update the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -3116,7 +3131,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='{$third_party_id}' AND `meta_key`='mec_amelia_service_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_amelia_service_id'", 'loadResult');
 
             // Insert / Update the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -4163,7 +4178,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_eventon_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_eventon_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -4181,16 +4196,6 @@ class MEC_feature_ix extends MEC_base
             if (isset($this->ix['import_featured_image']) and $this->ix['import_featured_image'] and $thumbnail_id = get_post_thumbnail_id($ID))
             {
                 set_post_thumbnail($post_id, $thumbnail_id);
-            }
-
-            if (!empty($this->ix['import_tickets']) || !empty($this->ix['import_bookings']))
-            {
-                $ticket_map = $this->thirdparty_tec_import_tickets($third_party_id, $post_id);
-
-                if (!empty($this->ix['import_bookings']))
-                {
-                    $this->thirdparty_tec_import_bookings($third_party_id, $post_id, $ticket_map, strtotime($metas['_EventStartDate']) . ':' . strtotime($metas['_EventEndDate']));
-                }
             }
 
             $count++;
@@ -4506,7 +4511,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_tec_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_tec_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -4518,7 +4523,7 @@ class MEC_feature_ix extends MEC_base
                 $original_thirdparty_id = apply_filters('wpml_original_element_id', null, $third_party_id, 'post_' . $post->post_type);
 
                 $original_mec_id = $original_thirdparty_id
-                    ? $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$original_thirdparty_id' AND `meta_key`='mec_tec_id'", 'loadResult')
+                    ? $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($original_thirdparty_id) . "' AND `meta_key`='mec_tec_id'", 'loadResult')
                     : 0;
 
                 $original_mec_language_info = apply_filters('wpml_element_language_details', null, [
@@ -4558,6 +4563,16 @@ class MEC_feature_ix extends MEC_base
                 set_post_thumbnail($post_id, $thumbnail_id);
             }
 
+            if (!empty($this->ix['import_tickets']) || !empty($this->ix['import_bookings']))
+            {
+                $ticket_map = $this->thirdparty_tec_import_tickets($third_party_id, $post_id);
+
+                if (!empty($this->ix['import_bookings']))
+                {
+                    $this->thirdparty_tec_import_bookings($third_party_id, $post_id, $ticket_map, strtotime($metas['_EventStartDate']) . ':' . strtotime($metas['_EventEndDate']));
+                }
+            }
+
             $count++;
         }
 
@@ -4569,9 +4584,18 @@ class MEC_feature_ix extends MEC_base
         $ticket_map = get_post_meta($mec_event_id, 'mec_tec_ticket_map', true);
         if (!is_array($ticket_map)) $ticket_map = [];
 
-        if (!class_exists('Tribe__Tickets__Tickets') || !method_exists('Tribe__Tickets__Tickets', 'get_all_event_tickets')) return $ticket_map;
+        $tec_tickets = [];
+        if (class_exists('Tribe__Tickets__Tickets') && method_exists('Tribe__Tickets__Tickets', 'get_all_event_tickets'))
+        {
+            $tec_tickets = Tribe__Tickets__Tickets::get_all_event_tickets($tec_event_id);
+        }
 
-        $tec_tickets = Tribe__Tickets__Tickets::get_all_event_tickets($tec_event_id);
+        // Direct DB fallback if Tribe class is missing or returned empty (e.g. WooCommerce inactive)
+        if (!is_array($tec_tickets) || !count($tec_tickets))
+        {
+            $tec_tickets = $this->thirdparty_tec_get_tickets_from_db($tec_event_id);
+        }
+
         if (!is_array($tec_tickets) || !count($tec_tickets)) return $ticket_map;
 
         $mec_tickets = get_post_meta($mec_event_id, 'mec_tickets', true);
@@ -4608,6 +4632,56 @@ class MEC_feature_ix extends MEC_base
         update_post_meta($mec_event_id, 'mec_tec_ticket_map', $ticket_map);
 
         return $ticket_map;
+    }
+
+    private function thirdparty_tec_get_tickets_from_db($tec_event_id)
+    {
+        global $wpdb;
+        $tec_event_id = (int) $tec_event_id;
+        if (!$tec_event_id) return [];
+
+        // Ticket posts point to their event through a provider specific meta key
+        $post_ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT p.ID FROM `{$wpdb->posts}` p
+            INNER JOIN `{$wpdb->postmeta}` pm ON p.ID = pm.post_id
+            WHERE pm.meta_key IN ('_tribe_wooticket_for_event', '_tec_tickets_commerce_event', '_tribe_tpp_for_event', '_tribe_rsvp_for_event', '_tribe_eddticket_for_event')
+            AND pm.meta_value = %d
+            AND p.post_status NOT IN ('trash', 'auto-draft')",
+            $tec_event_id
+        ));
+
+        if (empty($post_ids)) return [];
+
+        $tickets = [];
+        foreach ($post_ids as $id)
+        {
+            $post = get_post($id);
+            if (!$post) continue;
+
+            $price = get_post_meta($id, '_price', true);
+            if ($price === '') $price = get_post_meta($id, '_regular_price', true);
+            $price = is_numeric($price) ? (float) $price : 0;
+
+            // Total capacity, not the remaining stock: imported bookings reduce availability in MEC
+            // (-1 means unlimited). `_stock` is only a last resort for tickets without a capacity.
+            $capacity = get_post_meta($id, '_tribe_ticket_capacity', true);
+            if ($capacity === '') $capacity = get_post_meta($id, '_stock', true);
+
+            $managing_stock = ($capacity !== '' && is_numeric($capacity) && (int) $capacity >= 0);
+
+            $tickets[] = [
+                'ID' => (int) $id,
+                'name' => $post->post_title,
+                // Event Tickets stores the ticket description in the excerpt
+                'description' => trim($post->post_excerpt) !== '' ? $post->post_excerpt : $post->post_content,
+                'price' => $price,
+                'regular_price' => $price,
+                'capacity' => $capacity,
+                'managing_stock' => $managing_stock,
+            ];
+        }
+
+        return $tickets;
     }
 
     private function thirdparty_tec_find_mec_ticket_id($mec_tickets, $tec_ticket_id, $tec_ticket)
@@ -4683,10 +4757,20 @@ class MEC_feature_ix extends MEC_base
 
     private function thirdparty_tec_import_bookings($tec_event_id, $mec_event_id, $ticket_map, $booking_date)
     {
-        if (!class_exists('Tribe__Tickets__Tickets') || !method_exists('Tribe__Tickets__Tickets', 'get_event_attendees')) return 0;
         if (!is_array($ticket_map) || !count($ticket_map)) return 0;
 
-        $tec_attendees = Tribe__Tickets__Tickets::get_event_attendees($tec_event_id);
+        $tec_attendees = [];
+        if (class_exists('Tribe__Tickets__Tickets') && method_exists('Tribe__Tickets__Tickets', 'get_event_attendees'))
+        {
+            $tec_attendees = Tribe__Tickets__Tickets::get_event_attendees($tec_event_id);
+        }
+
+        // Direct DB fallback if Tribe class is missing or returned empty
+        if (!is_array($tec_attendees) || !count($tec_attendees))
+        {
+            $tec_attendees = $this->thirdparty_tec_get_attendees_from_db($tec_event_id);
+        }
+
         if (!is_array($tec_attendees) || !count($tec_attendees)) return 0;
 
         $orders = [];
@@ -4818,6 +4902,77 @@ class MEC_feature_ix extends MEC_base
         return $imported;
     }
 
+    private function thirdparty_tec_get_attendees_from_db($tec_event_id)
+    {
+        global $wpdb;
+        $tec_event_id = (int) $tec_event_id;
+        if (!$tec_event_id) return [];
+
+        $attendee_post_types = ['tribe_wooticket', 'tribe_rsvp_attendees', 'tec_tc_attendee', 'tribe_tpp_attendees', 'tribe_eddticket'];
+        $placeholders = implode("','", array_map('esc_sql', $attendee_post_types));
+
+        // Attendee posts point to their event through a provider specific meta key
+        // (post_parent of a Tickets Commerce attendee is its order, not the event)
+        $attendee_ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT p.ID FROM `{$wpdb->posts}` p
+            INNER JOIN `{$wpdb->postmeta}` pm ON p.ID = pm.post_id
+            WHERE pm.meta_key IN ('_tribe_wooticket_event', '_tribe_rsvp_event', '_tec_tickets_commerce_event', '_tribe_tpp_event', '_tribe_eddticket_event')
+            AND pm.meta_value = %d
+            AND p.post_type IN ('$placeholders')
+            AND p.post_status NOT IN ('trash', 'auto-draft')",
+            $tec_event_id
+        ));
+
+        if (empty($attendee_ids)) return [];
+
+        $attendees = [];
+        foreach ($attendee_ids as $id)
+        {
+            $post = get_post($id);
+            if (!$post) continue;
+
+            $product_id = get_post_meta($id, '_tribe_wooticket_product', true);
+            if (!$product_id) $product_id = get_post_meta($id, '_tribe_rsvp_product', true);
+            if (!$product_id) $product_id = get_post_meta($id, '_tec_tickets_commerce_ticket', true);
+            if (!$product_id) $product_id = get_post_meta($id, '_tribe_tpp_product', true);
+            if (!$product_id) $product_id = get_post_meta($id, '_tribe_eddticket_product', true);
+
+            $order_id = get_post_meta($id, '_tribe_wooticket_order', true);
+            if (!$order_id) $order_id = get_post_meta($id, '_tribe_rsvp_order', true);
+            if (!$order_id) $order_id = get_post_meta($id, '_tribe_tpp_order', true);
+            if (!$order_id) $order_id = get_post_meta($id, '_tribe_eddticket_order', true);
+            if (!$order_id) $order_id = $post->post_parent ? (string) $post->post_parent : 'attendee-' . $id;
+
+            $name = get_post_meta($id, '_tribe_tickets_full_name', true);
+            if (!trim((string) $name)) $name = get_post_meta($id, '_tribe_rsvp_full_name', true);
+            if (!trim((string) $name)) $name = $post->post_title;
+
+            $email = get_post_meta($id, '_tribe_tickets_email', true);
+            if (!trim((string) $email)) $email = get_post_meta($id, '_tribe_rsvp_email', true);
+
+            // WooCommerce attendees often have no holder email: fall back to the order's billing email
+            if (!trim((string) $email) && is_numeric($order_id)) $email = get_post_meta((int) $order_id, '_billing_email', true);
+
+            $order_status = $post->post_status;
+            if (!$order_status || $order_status === 'publish')
+            {
+                $order_status = get_post_meta($id, '_tribe_rsvp_status', true);
+            }
+
+            $attendees[] = [
+                'attendee_id' => (int) $id,
+                'product_id' => (int) $product_id,
+                'ticket_id' => (int) $product_id,
+                'order_id' => (string) $order_id,
+                'order_status' => (string) $order_status,
+                'holder_name' => $name,
+                'holder_email' => $email,
+            ];
+        }
+
+        return $attendees;
+    }
+
     private function thirdparty_tec_attendee_name($attendee)
     {
         $attendee_id = $attendee['attendee_id'] ?? 0;
@@ -4839,15 +4994,12 @@ class MEC_feature_ix extends MEC_base
 
     private function thirdparty_tec_booking_exists($mec_event_id, $order_id, $transaction_id)
     {
-        $transaction = $this->getBook()->get_transaction($transaction_id);
-        if (is_array($transaction) && count($transaction)) return true;
+        $meta_query = ['relation' => 'OR'];
 
-        $bookings = get_posts([
-            'post_type' => $this->main->get_book_post_type(),
-            'post_status' => 'any',
-            'numberposts' => 1,
-            'fields' => 'ids',
-            'meta_query' => [
+        if (!empty($order_id))
+        {
+            $meta_query[] = [
+                'relation' => 'AND',
                 [
                     'key' => 'mec_event_id',
                     'value' => $mec_event_id,
@@ -4856,7 +5008,26 @@ class MEC_feature_ix extends MEC_base
                     'key' => 'mec_tec_order_id',
                     'value' => (string) $order_id,
                 ],
-            ],
+            ];
+        }
+
+        if (!empty($transaction_id))
+        {
+            $meta_query[] = [
+                'key' => 'mec_transaction_id',
+                'value' => $transaction_id,
+            ];
+        }
+
+        if (count($meta_query) === 1) return false;
+
+        // 'any' leaves out trashed bookings, so a trashed booking can be imported again (same as $book->add)
+        $bookings = get_posts([
+            'post_type' => $this->main->get_book_post_type(),
+            'post_status' => 'any',
+            'numberposts' => 1,
+            'fields' => 'ids',
+            'meta_query' => $meta_query,
         ]);
 
         return count($bookings) > 0;
@@ -4870,15 +5041,24 @@ class MEC_feature_ix extends MEC_base
             if ($order && method_exists($order, 'get_status')) return $order->get_status();
         }
 
+        if (is_numeric($order_id))
+        {
+            $order_post = get_post($order_id);
+            if ($order_post && !empty($order_post->post_status))
+            {
+                return $order_post->post_status;
+            }
+        }
+
         return $fallback;
     }
 
     private function thirdparty_tec_status_to_mec($status)
     {
-        $status = strtolower(trim(str_replace('wc-', '', (string) $status)));
+        $status = strtolower(trim(str_replace(['wc-', 'tec-tc-'], '', (string) $status)));
 
-        if (in_array($status, ['cancelled', 'canceled', 'failed', 'refunded', 'not-going', 'no'], true)) return [-1, -1];
-        if (in_array($status, ['pending', 'pending-payment', 'on-hold', 'created'], true)) return [0, 0];
+        if (in_array($status, ['cancelled', 'canceled', 'failed', 'refunded', 'not-going', 'no', 'trash', 'denied', 'not-completed', 'reversed', 'voided', 'undefined'], true)) return [-1, -1];
+        if (in_array($status, ['pending', 'pending-payment', 'on-hold', 'created', 'action-req', 'action-required', 'draft'], true)) return [0, 0];
 
         return [1, 1];
     }
@@ -4892,6 +5072,15 @@ class MEC_feature_ix extends MEC_base
             {
                 $date = $order->get_date_created();
                 if ($date && method_exists($date, 'date')) return $date->date('Y-m-d H:i:s');
+            }
+        }
+
+        if (is_numeric($order_id))
+        {
+            $order_post = get_post($order_id);
+            if ($order_post && !empty($order_post->post_date) && $order_post->post_date !== '0000-00-00 00:00:00')
+            {
+                return $order_post->post_date;
             }
         }
 
@@ -4911,6 +5100,12 @@ class MEC_feature_ix extends MEC_base
                 $label = $order->get_payment_method_title();
                 if (trim((string) $label)) return $label;
             }
+        }
+
+        if (is_numeric($order_id))
+        {
+            $label = get_post_meta($order_id, '_payment_method_title', true);
+            if (trim((string) $label)) return $label;
         }
 
         return esc_html__('Imported from The Events Calendar', 'modern-events-calendar-lite');
@@ -5171,7 +5366,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_weekly_class_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_weekly_class_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -5463,7 +5658,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_calendarize_it_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_calendarize_it_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -5670,7 +5865,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_eventespresso_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_eventespresso_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -5693,13 +5888,63 @@ class MEC_feature_ix extends MEC_base
         return ['success' => 1, 'data' => $count];
     }
 
+    private function thirdparty_em7_available()
+    {
+        return defined('EM_VERSION') && version_compare(EM_VERSION, '7.0', '>=') && class_exists('EM_Events') && function_exists('em_get_event');
+    }
+
+    private function thirdparty_em7_occurrences($event, $timezone)
+    {
+        $occurrences = EM_Events::get([
+            'recurrence' => (int) $event->event_id,
+            'scope' => 'all',
+            'status' => 1,
+            'private' => false,
+            'cancelled' => false,
+            'event_archetype' => false,
+            'orderby' => 'event_start,event_end',
+            'order' => 'ASC',
+            'limit' => 0,
+        ]);
+
+        $dates = [];
+        foreach ($occurrences as $occurrence)
+        {
+            $start = $occurrence->start()->copy()->setTimezone($timezone);
+            $end = $occurrence->end()->copy()->setTimezone($timezone);
+            $dates[$start->format('Y-m-d H:i') . ':' . $end->format('Y-m-d H:i')] = [$start, $end];
+        }
+
+        return $dates;
+    }
+
     public function thirdparty_emr_import_do($IDs)
     {
         $count = 0;
+        $em7 = $this->thirdparty_em7_available();
         foreach ($IDs as $ID)
         {
+            if ($em7) $ID = absint($ID);
             $post = get_post($ID);
+            if ($em7 && (!$ID || !$post || $post->post_status !== 'publish')) continue;
             $metas = $this->main->get_post_meta($ID);
+
+            if ($em7)
+            {
+                $event = em_get_event($ID, 'post_id');
+                if (empty($event->event_id) || !$event->is_recurring(true)) continue;
+
+                $timezone = $event->get_timezone()->getName();
+                $occurrences = $this->thirdparty_em7_occurrences($event, $timezone);
+                if (!$occurrences) continue;
+
+                [$date_start, $date_end] = array_shift($occurrences);
+            }
+            else
+            {
+                $date_start = new DateTime(date('Y-m-d G:i', strtotime($metas['_event_start_local'])));
+                $date_end = new DateTime(date('Y-m-d', strtotime('+' . (isset($metas['_recurrence_days']) ? $metas['_recurrence_days'] : 0) . ' days', strtotime($metas['_event_start_local']))) . ' ' . $metas['_event_end_time']);
+            }
 
             // Event Title and Content
             $title = $post->post_title;
@@ -5723,11 +5968,11 @@ class MEC_feature_ix extends MEC_base
             }
 
             // Event Categories
-            $categories = wp_get_post_terms($ID, 'event-categories');
+            $categories = wp_get_post_terms($ID, $em7 ? EM_TAXONOMY_CATEGORY : 'event-categories');
             $category_ids = [];
 
             // Import Event Categories into MEC categories
-            if (isset($this->ix['import_categories']) and $this->ix['import_categories'] and count($categories))
+            if (!empty($this->ix['import_categories']) && is_array($categories))
             {
                 foreach ($categories as $category)
                 {
@@ -5740,16 +5985,12 @@ class MEC_feature_ix extends MEC_base
             }
 
             // Event Start Date and Time
-            $date_start = new DateTime(date('Y-m-d G:i', strtotime($metas['_event_start_local'])));
-
             $start_date = $date_start->format('Y-m-d');
             $start_hour = $date_start->format('g');
             $start_minutes = $date_start->format('i');
             $start_ampm = $date_start->format('A');
 
             // Event End Date and Time
-            $date_end = new DateTime(date('Y-m-d', strtotime('+' . (isset($metas['_recurrence_days']) ? $metas['_recurrence_days'] : 0) . ' days', strtotime($metas['_event_start_local']))) . ' ' . $metas['_event_end_time']);
-
             $end_date = $date_end->format('Y-m-d');
             $end_hour = $date_end->format('g');
             $end_minutes = $date_end->format('i');
@@ -5768,11 +6009,22 @@ class MEC_feature_ix extends MEC_base
             $weekday = null;
             $weekdays = null;
             $days = null;
-            $finish = date('Y-m-d', strtotime($metas['_event_end_local']));
+            // Custom Repeat stores the first occurrence's end separately from the remaining dates.
+            $finish = $em7 ? $end_date : date('Y-m-d', strtotime($metas['_event_end_local']));
             $repeat_type = '';
             $advanced_days = null;
 
-            if ($metas['_recurrence_freq'] == 'daily')
+            if ($em7)
+            {
+                $repeat_type = 'custom_days';
+                $periods = [];
+                foreach ($occurrences as [$start, $end])
+                {
+                    $periods[] = $start->format('Y-m-d') . ':' . $end->format('Y-m-d') . ':' . $start->format('h-i-A') . ':' . $end->format('h-i-A');
+                }
+                $days = implode(',', $periods);
+            }
+            else if ($metas['_recurrence_freq'] == 'daily')
             {
                 $repeat_type = 'daily';
                 $interval = $metas['_recurrence_interval'] ?? 1;
@@ -5888,10 +6140,18 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_emr_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_emr_id'", 'loadResult');
 
             // Insert the event into MEC
+            if ($em7)
+            {
+                $args['allday'] = $allday;
+                $args['meta']['mec_timezone'] = DateTimeImmutable::createFromInterface($date_start)->getTimezone()->getName();
+                $args['meta']['mec_start_datetime'] = $date_start->format('Y-m-d H:i:s');
+                $args['meta']['mec_end_datetime'] = $date_end->format('Y-m-d H:i:s');
+            }
             $post_id = $this->main->save_event($args, $post_id);
+            if ($em7 && is_wp_error($post_id)) continue;
 
             // Set location to the post
             if ($location_id) wp_set_object_terms($post_id, (int) $location_id, 'mec_location');
@@ -5914,10 +6174,18 @@ class MEC_feature_ix extends MEC_base
     public function thirdparty_ems_import_do($IDs)
     {
         $count = 0;
+        $em7 = $this->thirdparty_em7_available();
         foreach ($IDs as $ID)
         {
+            if ($em7) $ID = absint($ID);
             $post = get_post($ID);
+            if ($em7 && (!$ID || !$post || $post->post_status !== 'publish')) continue;
             $metas = $this->main->get_post_meta($ID);
+            if ($em7)
+            {
+                $event = em_get_event($ID, 'post_id');
+                if (empty($event->event_id) || !$event->is_individual()) continue;
+            }
 
             // Event Title and Content
             $title = $post->post_title;
@@ -5941,11 +6209,11 @@ class MEC_feature_ix extends MEC_base
             }
 
             // Event Categories
-            $categories = wp_get_post_terms($ID, 'event-categories');
+            $categories = wp_get_post_terms($ID, $em7 ? EM_TAXONOMY_CATEGORY : 'event-categories');
             $category_ids = [];
 
             // Import Event Categories into MEC categories
-            if (isset($this->ix['import_categories']) and $this->ix['import_categories'] and count($categories))
+            if (!empty($this->ix['import_categories']) && is_array($categories))
             {
                 foreach ($categories as $category)
                 {
@@ -5958,7 +6226,7 @@ class MEC_feature_ix extends MEC_base
             }
 
             // Event Start Date and Time
-            $date_start = new DateTime(date('Y-m-d G:i', strtotime($metas['_event_start_local'])));
+            $date_start = $em7 ? $event->start() : new DateTime(date('Y-m-d G:i', strtotime($metas['_event_start_local'])));
 
             $start_date = $date_start->format('Y-m-d');
             $start_hour = $date_start->format('g');
@@ -5966,7 +6234,7 @@ class MEC_feature_ix extends MEC_base
             $start_ampm = $date_start->format('A');
 
             // Event End Date and Time
-            $date_end = new DateTime(date('Y-m-d G:i', strtotime($metas['_event_end_local'])));
+            $date_end = $em7 ? $event->end() : new DateTime(date('Y-m-d G:i', strtotime($metas['_event_end_local'])));
 
             $end_date = $date_end->format('Y-m-d');
             $end_hour = $date_end->format('g');
@@ -6049,10 +6317,18 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_ems_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_ems_id'", 'loadResult');
 
             // Insert the event into MEC
+            if ($em7)
+            {
+                $args['allday'] = $allday;
+                $args['meta']['mec_timezone'] = DateTimeImmutable::createFromInterface($date_start)->getTimezone()->getName();
+                $args['meta']['mec_start_datetime'] = $date_start->format('Y-m-d H:i:s');
+                $args['meta']['mec_end_datetime'] = $date_end->format('Y-m-d H:i:s');
+            }
             $post_id = $this->main->save_event($args, $post_id);
+            if ($em7 && is_wp_error($post_id)) continue;
 
             // Set location to the post
             if ($location_id) wp_set_object_terms($post_id, (int) $location_id, 'mec_location');
@@ -6254,7 +6530,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$third_party_id' AND `meta_key`='mec_tec_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($third_party_id) . "' AND `meta_key`='mec_tec_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -6747,7 +7023,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$gcal_id' AND `meta_key`='mec_gcal_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($gcal_id) . "' AND `meta_key`='mec_gcal_id'", 'loadResult');
 
             // Imported From Google
             if (!post_exists($title, $description, '', $this->main->get_main_post_type())) $args['meta']['mec_imported_from_google'] = 1;
@@ -6917,6 +7193,17 @@ class MEC_feature_ix extends MEC_base
         }
 
         return ['success' => 1, 'data' => $data];
+    }
+
+    /**
+     * Only Import / Export users may change or run the Google Calendar export
+     */
+    private function check_g_calendar_export_request()
+    {
+        $capability = current_user_can('administrator') ? 'manage_options' : 'mec_import_export';
+        $nonce = isset($_POST['_wpnonce']) ? sanitize_text_field(wp_unslash($_POST['_wpnonce'])) : '';
+
+        if (!current_user_can($capability) || !wp_verify_nonce($nonce, 'mec_g_calendar_export')) $this->main->response(['success' => 0, 'message' => esc_html__('You are not allowed to do this.', 'modern-events-calendar-lite')]);
     }
 
     /**
@@ -7115,7 +7402,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$mcal_id' AND `meta_key`='mec_meetup_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($mcal_id) . "' AND `meta_key`='mec_meetup_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
@@ -7322,6 +7609,8 @@ class MEC_feature_ix extends MEC_base
 
     public function g_calendar_export_authenticate()
     {
+        $this->check_g_calendar_export_request();
+
         $ix = ((isset($_POST['ix']) and is_array($_POST['ix'])) ? array_map('sanitize_text_field', $_POST['ix']) : []);
 
         $client_id = $ix['google_export_client_id'] ?? null;
@@ -7344,6 +7633,7 @@ class MEC_feature_ix extends MEC_base
             $client->setClientId($client_id);
             $client->setClientSecret($client_secret);
             $client->setRedirectUri($this->main->add_qs_vars(['mec-ix-action' => 'google-calendar-export-get-token'], $this->main->URL('backend') . 'admin.php?page=MEC-ix&tab=MEC-g-calendar-export'));
+            $client->setState(wp_create_nonce('mec_g_calendar_oauth'));
 
             $auth_url = filter_var($client->createAuthUrl(), FILTER_SANITIZE_URL);
         }
@@ -7357,6 +7647,10 @@ class MEC_feature_ix extends MEC_base
 
     public function g_calendar_export_get_token()
     {
+        $capability = current_user_can('administrator') ? 'manage_options' : 'mec_import_export';
+        $state = isset($_GET['state']) ? sanitize_text_field(wp_unslash($_GET['state'])) : '';
+        if (!current_user_can($capability) || !wp_verify_nonce($state, 'mec_g_calendar_oauth')) return;
+
         $code = isset($_GET['code']) ? sanitize_text_field($_GET['code']) : '';
 
         $ix = $this->main->get_ix_options();
@@ -7396,6 +7690,8 @@ class MEC_feature_ix extends MEC_base
 
     public function g_calendar_export_do()
     {
+        $this->check_g_calendar_export_request();
+
         $mec_event_ids = ((isset($_POST['mec-events']) and is_array($_POST['mec-events'])) ? array_map('sanitize_text_field', $_POST['mec-events']) : []);
         $export_attendees = (isset($_POST['export_attendees']) ? sanitize_text_field($_POST['export_attendees']) : 0);
 
@@ -7836,7 +8132,7 @@ class MEC_feature_ix extends MEC_base
                 ],
             ];
 
-            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='$f_event_id' AND `meta_key`='mec_facebook_event_id'", 'loadResult');
+            $post_id = $this->db->select("SELECT `post_id` FROM `#__postmeta` WHERE `meta_value`='" . esc_sql($f_event_id) . "' AND `meta_key`='mec_facebook_event_id'", 'loadResult');
 
             // Insert the event into MEC
             $post_id = $this->main->save_event($args, $post_id);
