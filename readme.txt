@@ -1,11 +1,11 @@
-﻿=== Modern Events Calendar Lite ===
+=== Modern Events Calendar Lite ===
 Contributors: webnus
 Donate link: https://webnus.net
 Tags: Event, Events, Calendar, Booking, Schedule, Organizer, Venue
 Requires at least: 4.0.0
 Tested up to: 7.1
-Stable tag: 7.39.0
-Requires PHP: 5.6
+Stable tag: 7.39.0.1
+Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -472,6 +472,14 @@ You can see [plugin documentation](https://webnus.net/dox/modern-events-calendar
 43. WordPress Event Calendar - Daily view(Fluent View Layouts Addon)
 
 == Changelog ==
+
+= 7.39.0.1 - 16dec26
+- fixed display_cancellation_reason: it now always displays SEO Schema / Event Status 
+		(other than Eventscheduled), and cancel reason if specified 
+- fixed ical CREATED/LAST-MODIFIED format
+- added missing timezone display, reformat
+- fixed countdown: display both to start, then to end, unless overriden
+
 
 = 7.39.0 - 13 December 2026 =
 - Improved: Security hardening of AJAX, REST, payment and export handlers.

@@ -1,4 +1,11 @@
-﻿v 7.39.0 - 13 December 2026
+v 7.39.0.1 - 16dec26
+- fixed display_cancellation_reason: it now always displays SEO Schema / Event Status 
+		(other than Eventscheduled), and cancel reason if specified 
+- fixed ical CREATED/LAST-MODIFIED format
+- added missing timezone display, reformat
+- fixed countdown: display both the start, then to end, unless overriden
+
+v 7.39.0 - 13 December 2026
 - Improved: Security hardening of AJAX, REST, payment and export handlers.
 - Improved: Front-end and gallery uploaders accept only valid images, and uploads and event submissions are now rate limited.
 - Improved: Draft and private events can no longer be booked by visitors, Editors can no longer save settings through the Setup Wizard, and guests need guest submission enabled to upload files or add speakers.
